@@ -1,21 +1,20 @@
 import { useCallback, useRef, useState } from "react";
 import { useRouter } from "expo-router";
-import { CaretRight, CheckCircle, GearSix, Info, Plus, Sun, WarningCircle, XCircle, type Icon } from "phosphor-react-native";
+import { CaretRight, GearSix, Plus, Sparkle } from "phosphor-react-native";
 import { Platform, ScrollView, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { AnimatedCurrency } from "@/components/AnimatedCurrency";
 import { AskBar } from "@/components/AskBar";
 import { Card } from "@/components/Card";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
 import { FAB } from "@/components/FAB";
-import { Meter, StackedBar, clamp01 } from "@/components/charts";
+import { StackedBar } from "@/components/charts";
 import { ListScreen } from "@/components/ListScreen";
 import { Skeleton } from "@/components/Skeleton";
 import { useBudgetRevision } from "@/features/budget/BudgetProvider";
 import {
-  createTransaction, getBreakdown, listBills, listCategories, listTransactions, payBill, payCategory, snapshotFromBreakdown, unpayBill, unpayCategory,
+  createTransaction, getBreakdown, getLatestReview, listBills, listCategories, listTransactions, payBill, payCategory, snapshotFromBreakdown, unpayBill, unpayCategory,
 } from "@/features/budget/api";
 import { AdviceSection } from "@/features/budget/components/AdviceSection";
 import { AdvisorPanel } from "@/features/budget/components/AdvisorPanel";
@@ -26,18 +25,18 @@ import { BudgetItemSheet } from "@/features/budget/components/BudgetItemSheet";
 import { FixedBudgetCard } from "@/features/budget/components/FixedBudgetCard";
 import { MarkPaidSheet } from "@/features/budget/components/MarkPaidSheet";
 import { SyncPill } from "@/features/budget/components/SyncPill";
+import { TodayHero } from "@/features/budget/components/TodayHero";
 import { TransactionRow } from "@/features/budget/components/TransactionRow";
 import { TransactionSheet } from "@/features/budget/components/TransactionSheet";
 import { VariableCategoryCard } from "@/features/budget/components/VariableCategoryCard";
 import { ViewSwitcher } from "@/features/budget/components/ViewSwitcher";
-import type { Bill, BudgetBreakdown, BudgetVariableItem, Category, TodayCard as TodayCardData, Transaction, Wallet } from "@/features/budget/types";
+import type { Bill, BudgetBreakdown, BudgetReview, BudgetVariableItem, Category, Transaction, Wallet } from "@/features/budget/types";
 import { useResource } from "@/hooks/useResource";
 import { PressableScale } from "@/theme/motion";
-import { Box, HStack, Stack, Text } from "@/theme/primitives";
+import { HStack, Stack, Text } from "@/theme/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
 import { formatRupiah } from "@/utils/currency";
-import { wibDayKey } from "@/utils/date";
-import type { BudgetSnapshot, BudgetStatusLevel } from "@/api/types";
+import { wibDayKey, wibParts } from "@/utils/date";
 
 // A single GET /breakdown carries the summary, wallet balances, and unread
 // alert count together (see features/budget/serializers.py's
@@ -53,6 +52,7 @@ type OverviewResource = {
   bills: Bill[];
   categories: Category[];
   todayTxns: Transaction[];
+  review: BudgetReview | null;
 };
 
 type BudgetView = "today" | "plan" | "advisor";
@@ -65,20 +65,6 @@ const TODAY_TXN_LIMIT = 5;
 
 // Placeholder for the sheets' `target` prop while they're hidden.
 const EMPTY_TARGET: AttachTarget = { kind: "bill", id: 0, name: "", amount: 0 };
-
-const STATUS_ICON: Record<BudgetStatusLevel, Icon> = {
-  comfortable: CheckCircle,
-  manageable: Info,
-  tight: WarningCircle,
-  short: XCircle,
-};
-
-const STATUS_LABEL: Record<BudgetStatusLevel, string> = {
-  comfortable: "Comfortable",
-  manageable: "Manageable",
-  tight: "Tight",
-  short: "Short",
-};
 
 export default function BudgetOverviewScreen() {
   const theme = useTheme();
@@ -97,11 +83,12 @@ export default function BudgetOverviewScreen() {
   const queuedAttach = useRef<AttachTarget | null>(null);
 
   const fetcher = useCallback(async (): Promise<OverviewResource> => {
-    const [breakdown, bills, categories, today] = await Promise.all([
+    const [breakdown, bills, categories, today, review] = await Promise.all([
       getBreakdown(), listBills(), listCategories("variable"),
       listTransactions({ from: wibDayKey(new Date()), limit: TODAY_TXN_LIMIT }),
+      getLatestReview().catch(() => null), // the Plan banner is optional; never fail the screen for it
     ]);
-    return { breakdown, bills, categories, todayTxns: today.items };
+    return { breakdown, bills, categories, todayTxns: today.items, review };
   }, []);
   const { data, loading, error, refetch } = useResource<OverviewResource>(fetcher, "Couldn't load your budget.", revision);
 
@@ -188,7 +175,7 @@ export default function BudgetOverviewScreen() {
           </Stack>
         }
       >
-        {({ breakdown, bills, categories, todayTxns }) => {
+        {({ breakdown, bills, categories, todayTxns, review }) => {
           const summary = breakdown ? snapshotFromBreakdown(breakdown) : null;
           const wallets = breakdown?.wallets ?? [];
           const unreadAlerts = breakdown?.unreadAlertCount ?? 0;
@@ -244,13 +231,15 @@ export default function BudgetOverviewScreen() {
               <Animated.View key={view} entering={FadeIn.duration(180)} style={{ gap: theme.spacing[4] }}>
                 {view === "today" ? (
                   <>
-                    {breakdown?.today ? <TodayCard today={breakdown.today} /> : null}
-                    <DailyBudgetHero summary={summary} />
+                    <TodayHero today={breakdown?.today ?? null} summary={summary} />
                     <TodayTransactions items={todayTxns} onSeeAll={() => router.push("/budget/transactions")} />
                     {wallets.length > 0 ? <WalletStrip wallets={wallets} /> : null}
                   </>
                 ) : view === "plan" ? (
                   <>
+                    {review && !review.appliedAt && review.proposal.items.length > 0 ? (
+                      <ProposalBanner count={review.proposal.items.length} onPress={() => setView("advisor")} />
+                    ) : null}
                     {breakdown ? <Composition breakdown={breakdown} /> : null}
 
                     <CollapsibleSection
@@ -259,7 +248,7 @@ export default function BudgetOverviewScreen() {
                       addLabel="Add fixed budget"
                       onAdd={() => setBudgetSheet({ itemKind: "bill", editing: null })}
                     >
-                      {bills.map((bill) => (
+                      {sortBills(bills, stillOwedBillIds).map((bill) => (
                         <FixedBudgetCard
                           key={bill.id}
                           bill={bill}
@@ -375,93 +364,27 @@ function variableSummary(breakdown: BudgetBreakdown | null): string {
   return `${items.length} item${items.length === 1 ? "" : "s"} · ${formatRupiah(left)} left`;
 }
 
-function TodayCard({ today }: { today: TodayCardData }) {
-  const theme = useTheme();
-  const allowance = today.allowance;
-  const progress = allowance > 0 ? clamp01(today.spend / allowance) : 0;
-  const isOver = today.remainingToday < 0;
-
-  return (
-    <Card>
-      <Stack gap={3}>
-        <HStack align="center" gap={1.5}>
-          <Sun size={16} color={theme.colors.accent} weight="fill" />
-          <Text variant="label" tone="secondary">
-            Today
-          </Text>
-        </HStack>
-        <HStack align="baseline" justify="space-between">
-          <HStack align="baseline" gap={1.5}>
-            <AnimatedCurrency value={Math.abs(today.remainingToday)} variant="title" tone={isOver ? "negative" : "primary"} />
-            <Text variant="caption" tone="muted">
-              {isOver ? "over today" : "left today"}
-            </Text>
-          </HStack>
-          <Text variant="caption" tone="muted" numeric>
-            Spent {formatRupiah(today.spend)}
-          </Text>
-        </HStack>
-        <Meter value={progress} color={isOver ? theme.status.short : theme.colors.accent} />
-        {today.nextBill ? (
-          <Text variant="caption" tone="faint">
-            {today.nextBill.name} ({formatRupiah(today.nextBill.amount)}) due in {today.nextBill.daysUntil} day
-            {today.nextBill.daysUntil === 1 ? "" : "s"}
-          </Text>
-        ) : null}
-      </Stack>
-    </Card>
-  );
-}
-
-function DailyBudgetHero({ summary }: { summary: BudgetSnapshot }) {
-  const theme = useTheme();
-  const StatusIcon = STATUS_ICON[summary.statusLevel];
-  const statusColor = theme.status[summary.statusLevel];
-  const progress = summary.remaining > 0 ? clamp01(summary.free / summary.remaining) : 0;
-
-  return (
-    <Card>
-      <Stack gap={3}>
-        <HStack align="center" justify="space-between">
-          <HStack align="center" gap={1.5}>
-            <StatusIcon size={16} weight="fill" color={statusColor} />
-            <Text variant="label" style={{ color: statusColor }}>
-              {STATUS_LABEL[summary.statusLevel]}
-            </Text>
-          </HStack>
-          <Text variant="caption" tone="muted">
-            {summary.daysToPayday} days from tomorrow
-          </Text>
-        </HStack>
-        <HStack align="baseline" gap={1.5}>
-          <AnimatedCurrency value={summary.dailyBudget} variant="display" />
-          <Text variant="body" tone="muted">
-            /day
-          </Text>
-        </HStack>
-        <Meter value={progress} color={statusColor} />
-        <HStack justify="space-between">
-          <Text variant="caption" tone="muted" numeric>
-            Left {formatRupiah(summary.free)}
-          </Text>
-          <Text variant="caption" tone="muted" numeric>
-            of {formatRupiah(summary.remaining)}
-          </Text>
-        </HStack>
-      </Stack>
-    </Card>
-  );
-}
-
 function WalletStrip({ wallets }: { wallets: Wallet[] }) {
   const theme = useTheme();
+  const total = wallets.reduce((sum, w) => sum + w.balance, 0);
   return (
-    <HStack gap={2} wrap>
-      {wallets.map((w) => (
-        <Box key={w.id} flex={1} style={{ minWidth: 140 }}>
-          <Card padding={3}>
+    <Stack gap={2}>
+      <HStack align="baseline" justify="space-between">
+        <Text variant="heading">Wallets</Text>
+        <Text variant="label" tone="muted" numeric>
+          {formatRupiah(total)}
+        </Text>
+      </HStack>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ marginHorizontal: -theme.spacing[4] }}
+        contentContainerStyle={{ paddingHorizontal: theme.spacing[4], gap: theme.spacing[2] }}
+      >
+        {wallets.map((w) => (
+          <Card key={w.id} padding={3} style={{ minWidth: 132 }}>
             <Stack gap={1}>
-              <Text variant="caption" tone="muted">
+              <Text variant="caption" tone="muted" numberOfLines={1}>
                 {w.name}
               </Text>
               <Text variant="bodyStrong" numeric style={{ color: w.balance < 0 ? theme.status.short : theme.colors.text }}>
@@ -469,9 +392,45 @@ function WalletStrip({ wallets }: { wallets: Wallet[] }) {
               </Text>
             </Stack>
           </Card>
-        </Box>
-      ))}
-    </HStack>
+        ))}
+      </ScrollView>
+    </Stack>
+  );
+}
+
+/** Points at an unapplied budget proposal from the latest period review. */
+function ProposalBanner({ count, onPress }: { count: number; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel="Open the budget proposal in Advisor">
+      <HStack
+        align="center"
+        gap={3}
+        p={3}
+        radius="md"
+        bg={theme.colors.accentRamp[900]}
+        style={{ borderWidth: 1, borderColor: theme.colors.accentRamp[700] }}
+      >
+        <Sparkle size={18} weight="fill" color={theme.colors.accent} />
+        <Stack flex={1} gap={0.5}>
+          <Text variant="bodyStrong">New budget proposal</Text>
+          <Text variant="caption" tone="muted">
+            Your period review suggests {count} variable budget change{count === 1 ? "" : "s"}.
+          </Text>
+        </Stack>
+        <CaretRight size={16} color={theme.colors.accent} />
+      </HStack>
+    </PressableScale>
+  );
+}
+
+/** Unpaid bills first, soonest due first; paid ones after, by due day. */
+function sortBills(bills: Bill[], stillOwed: Set<number>): Bill[] {
+  const today = wibParts(new Date()).day;
+  // shortcut: treats every month as 31 days, so order can be off by a day near month end; fine for sorting.
+  const daysUntil = (b: Bill) => (b.dueDay == null ? 99 : (b.dueDay - today + 31) % 31);
+  return [...bills].sort(
+    (a, b) => Number(stillOwed.has(b.id)) - Number(stillOwed.has(a.id)) || daysUntil(a) - daysUntil(b),
   );
 }
 
