@@ -120,8 +120,8 @@ export default function BudgetAskScreen() {
             </Stack>
           ) : (
             <>
-              {messages.map((message, i) => (
-                <AnimatedListItem key={message.id} index={i % 8}>
+              {messages.map((message) => (
+                <AnimatedListItem key={message.id} index={0}>
                   <ChatBubble message={message} />
                 </AnimatedListItem>
               ))}

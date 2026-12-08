@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 
 import { getWalletSyncStatus, pullWalletSync } from "@/features/budget/api";
-import { PressableScale } from "@/theme/motion";
+import { easing, PressableScale } from "@/theme/motion";
 import { HStack, Text } from "@/theme/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
 import { parseNaiveDateTime } from "@/utils/date";
@@ -43,10 +43,12 @@ export function SyncPill({ onSynced }: { onSynced: () => void }) {
   useEffect(loadStatus, [loadStatus]);
 
   useEffect(() => {
-    if (busy) spin.value = withRepeat(withTiming(360, { duration: 900, easing: Easing.linear }), -1);
-    else {
-      cancelAnimation(spin);
+    if (busy) {
       spin.value = 0;
+      spin.value = withRepeat(withTiming(360, { duration: 900, easing: Easing.linear }), -1);
+    } else {
+      cancelAnimation(spin);
+      spin.value = withTiming(360 * Math.ceil(spin.value / 360), { duration: 200, easing: easing.out });
     }
   }, [busy, spin]);
   const iconStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.value}deg` }] }));

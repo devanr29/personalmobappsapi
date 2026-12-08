@@ -4,7 +4,6 @@ import { Pressable, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 
 import { HStack, Text } from "@/theme/primitives";
-import { motion } from "@/theme/tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 
 export type ViewSwitcherProps<T extends string> = {
@@ -22,7 +21,7 @@ export function ViewSwitcher<T extends string>({ options, value, onChange }: Vie
   const x = useSharedValue(0);
 
   useEffect(() => {
-    x.value = withSpring(index * segment, motion.spring);
+    x.value = withSpring(index * segment, { duration: 500, dampingRatio: 0.8 });
   }, [index, segment, x]);
 
   const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));

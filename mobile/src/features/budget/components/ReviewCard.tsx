@@ -2,14 +2,14 @@ import * as Haptics from "expo-haptics";
 import { ArrowRight, CheckCircle, ClipboardText } from "phosphor-react-native";
 import { useCallback, useState } from "react";
 import { ActivityIndicator } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 
 import { Card } from "@/components/Card";
 import { Skeleton } from "@/components/Skeleton";
 import { applyReview, generateReview, getLatestReview } from "@/features/budget/api";
 import type { BudgetReview } from "@/features/budget/types";
 import { useResource } from "@/hooks/useResource";
-import { PressableScale } from "@/theme/motion";
+import { disclosure, PressableScale } from "@/theme/motion";
 import { Box, HStack, Stack, Text, type Tone } from "@/theme/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
 import { formatRupiah } from "@/utils/currency";
@@ -168,7 +168,7 @@ export function ReviewCard({ revision, onApplied }: { revision: number; onApplie
               {formatRupiah(proposal.billsTotal)} of bills.
             </Text>
             {review.appliedAt ? (
-              <Animated.View entering={FadeIn.duration(220)}>
+              <Animated.View entering={disclosure.entering} layout={disclosure.layoutTransition}>
                 <HStack align="center" gap={1.5}>
                   <CheckCircle size={16} weight="fill" color={theme.status.comfortable} />
                   <Text variant="label" tone="positive">

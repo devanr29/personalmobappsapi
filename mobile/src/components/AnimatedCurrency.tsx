@@ -30,8 +30,9 @@ export interface AnimatedCurrencyProps {
 export function AnimatedCurrency({ value, variant, tone, style, durationMs = motion.duration.slow }: AnimatedCurrencyProps) {
   const theme = useTheme();
   const reduced = useReducedMotion();
-  // Counts up from 0 on first mount, then from the previous value on change.
-  const shown = useSharedValue(reduced ? value : 0);
+  // Starts at the value (a count-up from Rp 0 on every open shows a wrong
+  // number for a moment); animates from the previous value on change.
+  const shown = useSharedValue(value);
 
   useEffect(() => {
     shown.set(reduced ? value : withTiming(value, { duration: durationMs, easing: easing.decelerate }));
@@ -49,7 +50,7 @@ export function AnimatedCurrency({ value, variant, tone, style, durationMs = mot
       editable={false}
       scrollEnabled={false}
       underlineColorAndroid="transparent"
-      defaultValue={formatRupiah(reduced ? value : 0)}
+      defaultValue={formatRupiah(value)}
       animatedProps={animatedProps}
       accessibilityRole="text"
       accessibilityLabel={formatRupiah(value)}

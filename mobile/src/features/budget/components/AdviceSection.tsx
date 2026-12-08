@@ -45,8 +45,9 @@ export function AdviceSection({ revision }: { revision: number }) {
     setBusyId(item.id);
     try {
       const next = await actOnAdvice(item.id, action);
-      Haptics.notificationAsync(
-        action === "dismiss" ? Haptics.NotificationFeedbackType.Warning : Haptics.NotificationFeedbackType.Success,
+      (action === "dismiss"
+        ? Haptics.selectionAsync()
+        : Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
       ).catch(() => {});
       setOverrides((prev) => ({ ...prev, [item.id]: next }));
     } catch {
@@ -99,7 +100,7 @@ export function AdviceSection({ revision }: { revision: number }) {
       ) : null}
 
       {active.map((item) => (
-        <Animated.View key={item.id} layout={disclosure.layoutTransition} entering={disclosure.entering}>
+        <Animated.View key={item.id} layout={disclosure.layoutTransition} entering={disclosure.entering} exiting={disclosure.exiting}>
           <AdviceCard item={item} busy={busyId === item.id} onAct={(action) => act(item, action)} />
         </Animated.View>
       ))}

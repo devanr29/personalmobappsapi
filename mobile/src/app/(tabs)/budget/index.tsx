@@ -1,8 +1,7 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "expo-router";
 import { CaretRight, GearSix, Plus, Sparkle } from "phosphor-react-native";
 import { Platform, ScrollView, View } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AskBar } from "@/components/AskBar";
@@ -71,6 +70,11 @@ export default function BudgetOverviewScreen() {
   const router = useRouter();
   const { revision, invalidate } = useBudgetRevision();
   const [view, setView] = useState<BudgetView>("today");
+  const [visited, setVisited] = useState<Record<BudgetView, boolean>>({ today: true, plan: false, advisor: false });
+  const showView = (next: BudgetView) => {
+    setVisited((prev) => (prev[next] ? prev : { ...prev, [next]: true }));
+    setView(next);
+  };
   const [addSheetVisible, setAddSheetVisible] = useState(false);
   const [budgetSheet, setBudgetSheet] = useState<{ itemKind: "category" | "bill"; editing: Category | Bill | null } | null>(null);
   const [payPendingBillId, setPayPendingBillId] = useState<number | null>(null);
@@ -207,7 +211,7 @@ export default function BudgetOverviewScreen() {
               </HStack>
             </HStack>
 
-            {summary ? <ViewSwitcher options={VIEWS} value={view} onChange={setView} /> : null}
+            {summary ? <ViewSwitcher options={VIEWS} value={view} onChange={showView} /> : null}
 
             {!summary ? (
               <Card>
@@ -228,17 +232,15 @@ export default function BudgetOverviewScreen() {
                 </Stack>
               </Card>
             ) : (
-              <Animated.View key={view} entering={FadeIn.duration(180)} style={{ gap: theme.spacing[4] }}>
-                {view === "today" ? (
-                  <>
+              <>
+                <ViewPane visible={view === "today"} mounted={visited.today}>
                     <TodayHero today={breakdown?.today ?? null} summary={summary} />
                     <TodayTransactions items={todayTxns} onSeeAll={() => router.push("/budget/transactions")} />
                     {wallets.length > 0 ? <WalletStrip wallets={wallets} /> : null}
-                  </>
-                ) : view === "plan" ? (
-                  <>
+                </ViewPane>
+                <ViewPane visible={view === "plan"} mounted={visited.plan}>
                     {review && !review.appliedAt && review.proposal.items.length > 0 ? (
-                      <ProposalBanner count={review.proposal.items.length} onPress={() => setView("advisor")} />
+                      <ProposalBanner count={review.proposal.items.length} onPress={() => showView("advisor")} />
                     ) : null}
                     {breakdown ? <Composition breakdown={breakdown} /> : null}
 
@@ -296,18 +298,16 @@ export default function BudgetOverviewScreen() {
                         ))
                       )}
                     </CollapsibleSection>
-                  </>
-                ) : (
-                  <>
+                </ViewPane>
+                <ViewPane visible={view === "advisor"} mounted={visited.advisor}>
                     <AskBar label="Ask your advisor anything…" onPress={() => router.push("/budget/ask")} />
                     <AdvisorPanel revision={revision} />
                     <AdviceSection revision={revision} />
                     <ReviewCard revision={revision} onApplied={handleSaved} />
                     <AiInsightsCard revision={revision} />
                     <LinkRow label="Trends" hint="Spending charts, calendar and category patterns" onPress={() => router.push("/budget/insights")} />
-                  </>
-                )}
-              </Animated.View>
+                </ViewPane>
+              </>
             )}
           </ScrollView>
           );
@@ -362,6 +362,15 @@ function variableSummary(breakdown: BudgetBreakdown | null): string {
   const items = breakdown?.remainingVar ?? [];
   const left = breakdown?.totalVarRemaining ?? 0;
   return `${items.length} item${items.length === 1 ? "" : "s"} · ${formatRupiah(left)} left`;
+}
+
+/** One of the three views. Mounted on first visit, then kept mounted and
+ *  hidden, so switching back doesn't replay its count-ups and entrances or
+ *  refetch its data. The switcher's sliding pill is the transition. */
+function ViewPane({ visible, mounted, children }: { visible: boolean; mounted: boolean; children: ReactNode }) {
+  const theme = useTheme();
+  if (!mounted) return null;
+  return <View style={{ display: visible ? "flex" : "none", gap: theme.spacing[4] }}>{children}</View>;
 }
 
 function WalletStrip({ wallets }: { wallets: Wallet[] }) {
