@@ -405,10 +405,32 @@ def _migration_10():
     ]
 
 
+def _migration_11():
+    """Advisor advice items (features/budget/advice.py). metric is JSON
+    describing how the item is checked; source_key dedupes generation."""
+    return [
+        f"""
+        CREATE TABLE IF NOT EXISTS budget_advice (
+            id          {_PK},
+            created_at  TEXT NOT NULL,
+            kind        TEXT NOT NULL,
+            source_key  TEXT NOT NULL UNIQUE,
+            title       TEXT NOT NULL,
+            body        TEXT NOT NULL,
+            metric      TEXT NOT NULL DEFAULT '{{}}',
+            status      TEXT NOT NULL DEFAULT 'open',
+            expires_on  TEXT NOT NULL,
+            decided_at  TEXT,
+            outcome     TEXT
+        )
+        """
+    ]
+
+
 # MIGRATIONS[i] upgrades schema version i -> i+1.
 MIGRATIONS = [
     _migration_0(), _migration_1(), _migration_2(), _migration_3(), _migration_4(), _migration_5(),
-    _migration_6(), _migration_7(), _migration_8(), _migration_9(), _migration_10(),
+    _migration_6(), _migration_7(), _migration_8(), _migration_9(), _migration_10(), _migration_11(),
 ]
 BUDGET_SCHEMA_VERSION = len(MIGRATIONS)
 

@@ -1712,3 +1712,88 @@ def save_profile(profile):
     conn.commit()
     conn.close()
     return get_profile()
+
+
+# ================================================================
+# ADVICE — advisor items, see features/budget/advice.py
+# ================================================================
+_ADVICE_COLS = "id, created_at, kind, source_key, title, body, metric, status, expires_on, decided_at, outcome"
+
+
+def _advice_row(r):
+    keys = [c.strip() for c in _ADVICE_COLS.split(",")]
+    item = dict(zip(keys, r))
+    item["metric"] = json.loads(item["metric"] or "{}")
+    return item
+
+
+def create_advice(kind, source_key, title, body, metric, expires_on):
+    """Raises integrity_errors() when source_key was already generated."""
+    conn = db_conn()
+    try:
+        conn.execute(
+            "INSERT INTO budget_advice (created_at, kind, source_key, title, body, metric, expires_on) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (str(now_jkt()), kind, source_key, title, body, json.dumps(metric), expires_on),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def advice_source_exists(source_key):
+    conn = db_conn()
+    row = conn.execute("SELECT 1 FROM budget_advice WHERE source_key = ?", (source_key,)).fetchone()
+    conn.close()
+    return row is not None
+
+
+def list_advice(statuses=None, limit=50):
+    conn = db_conn()
+    sql = "SELECT " + _ADVICE_COLS + " FROM budget_advice"
+    params = []
+    if statuses:
+        sql += " WHERE status IN (" + ", ".join("?" for _ in statuses) + ")"
+        params += list(statuses)
+    rows = conn.execute(sql + " ORDER BY id DESC LIMIT ?", params + [limit]).fetchall()
+    conn.close()
+    return [_advice_row(r) for r in rows]
+
+
+def get_advice(advice_id):
+    conn = db_conn()
+    row = conn.execute("SELECT " + _ADVICE_COLS + " FROM budget_advice WHERE id = ?", (advice_id,)).fetchone()
+    conn.close()
+    return _advice_row(row) if row else None
+
+
+def set_advice_status(advice_id, status, outcome=None):
+    conn = db_conn()
+    conn.execute("UPDATE budget_advice SET status = ?, decided_at = ?, outcome = COALESCE(?, outcome) WHERE id = ?",
+                 (status, str(now_jkt()), outcome, advice_id))
+    conn.commit()
+    conn.close()
+    return get_advice(advice_id)
+
+
+def day_to_day_spend_between(start, end, name=None, conn=None) -> int:
+    """Everyday spend on days start <= day < end, optionally one category
+    (budget name, else Wallet category name — as day_spend_by_category)."""
+    owns_conn = conn is None
+    if owns_conn:
+        conn = db_conn()
+    sql = (
+        "SELECT SUM(t.amount) FROM budget_transactions t "
+        "LEFT JOIN budget_categories c ON c.id = t.category_id "
+        "LEFT JOIN budget_wallet_category_names wcn ON wcn.remote_id = t.wallet_category_remote_id "
+        "WHERE t.deleted_at IS NULL AND substr(t.occurred_at, 1, 10) >= ? AND substr(t.occurred_at, 1, 10) < ? AND "
+        + _DAY_TO_DAY
+    )
+    params = [start, end]
+    if name is not None:
+        sql += " AND COALESCE(c.name, wcn.name, 'Uncategorized') = ?"
+        params.append(name)
+    row = conn.execute(sql, params).fetchone()
+    if owns_conn:
+        conn.close()
+    return _int0(row[0])

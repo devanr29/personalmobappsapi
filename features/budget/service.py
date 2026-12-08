@@ -1328,3 +1328,23 @@ def update_profile(body):
             raise BudgetValidationError("notes must be text.")
         profile["notes"] = (notes or "").strip()[:1000] or None
     return repo.save_profile(profile)
+
+
+# Which status each user action moves an advice item to, from where.
+_ADVICE_ACTIONS = {
+    "accept": ("accepted", ("open",)),
+    "dismiss": ("dismissed", ("open", "accepted")),
+    "done": ("done", ("open", "accepted")),
+}
+
+
+def act_on_advice(advice_id, action):
+    item = repo.get_advice(advice_id)
+    if item is None:
+        raise BudgetNotFound(f"No advice with id {advice_id}.")
+    if action not in _ADVICE_ACTIONS:
+        raise BudgetValidationError(f"action must be one of {sorted(_ADVICE_ACTIONS)}.")
+    status, allowed_from = _ADVICE_ACTIONS[action]
+    if item["status"] not in allowed_from:
+        raise BudgetConflict(f"This advice is already {item['status']}.")
+    return repo.set_advice_status(advice_id, status)

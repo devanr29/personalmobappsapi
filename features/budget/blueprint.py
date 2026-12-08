@@ -12,7 +12,7 @@ from features.budget.ai import qa as ai_qa, summary as ai_summary
 from features.budget.errors import BudgetError
 from features.budget.serializers import (
     camel_alert, camel_alert_prefs, camel_bill, camel_budget_breakdown, camel_category, camel_goal,
-    camel_profile, camel_seed_result, camel_transaction, camel_wallet,
+    camel_advice, camel_profile, camel_seed_result, camel_transaction, camel_wallet,
 )
 from features.budget.wallet import sync as wallet_sync
 
@@ -543,6 +543,29 @@ def alert_prefs_edit():
         if camel in body:
             fields[snake] = body[camel]
     return ok(camel_alert_prefs(repo.update_alert_prefs(**fields)))
+
+
+@budget_bp.route("/advice", methods=["GET"])
+def advice_list():
+    from features.budget import advice
+    balances = repo.wallet_balances()
+    items = repo.list_advice(limit=20)
+    return ok({"items": [camel_advice(a, advice.progress(a, balances) if a["status"] in ("open", "accepted") else None)
+                         for a in items]})
+
+
+@budget_bp.route("/advice/generate", methods=["POST"])
+def advice_generate():
+    from features.budget import advice
+    item = advice.generate()
+    return ok({"item": camel_advice(item, advice.progress(item)) if item else None})
+
+
+@budget_bp.route("/advice/<int:advice_id>/<action>", methods=["POST"])
+def advice_act(advice_id, action):
+    from features.budget import advice
+    item = service.act_on_advice(advice_id, action)
+    return ok({"item": camel_advice(item, advice.progress(item) if item["status"] == "accepted" else None)})
 
 
 @budget_bp.route("/profile", methods=["GET"])

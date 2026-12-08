@@ -204,4 +204,7 @@ def run_daily_checkin(now=None) -> list:
                 break
     except Exception as e:
         logger.warning(f"daily check-in: Wallet sync failed, checking in on current data: {e}")
-    return run_budget_alerts(now=now, checkin=True)
+    fired = run_budget_alerts(now=now, checkin=True)
+    from features.budget import advice
+    advice.run_nightly(now)  # follow up on advice, then maybe add one; never fails the check-in
+    return fired

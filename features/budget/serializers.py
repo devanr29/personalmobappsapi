@@ -135,3 +135,11 @@ def camel_profile(p: dict) -> dict:
                   for d in p["debts"]],
         "investments": p["investments"], "notes": p["notes"], "updatedAt": p["updated_at"],
     }
+
+
+def camel_advice(a: dict, progress) -> dict:
+    return {
+        "id": a["id"], "createdAt": a["created_at"], "kind": a["kind"], "title": a["title"], "body": a["body"],
+        "metric": a["metric"], "status": a["status"], "expiresOn": a["expires_on"],
+        "decidedAt": a["decided_at"], "outcome": a["outcome"], "progress": progress,
+    }
