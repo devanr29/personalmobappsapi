@@ -59,7 +59,7 @@ def candidates(*, insights: dict, spikes: list, profile: dict, wallets: list, to
         if 0 < cap < rate:
             out.append({
                 "kind": "everyday_cap", "source_key": f"everyday_cap:period:{period['id']}",
-                "title": f"Keep everyday spending under {fmt_rp(cap)}/day until payday",
+                "title": f"Keep all everyday spending, including your category budgets, under {fmt_rp(cap)}/day until payday",
                 "facts": [
                     f"At about {fmt_rp(rate)}/day of everyday spending, the period ends "
                     f"{fmt_rp(-forecast['projectedEndBalance'])} short before payday.",
