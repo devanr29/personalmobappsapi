@@ -2,7 +2,7 @@ import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { Plus, Trash, WarningCircle } from "phosphor-react-native";
 import { useCallback, useState, type ReactNode } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from "react-native";
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
@@ -89,6 +89,8 @@ function ProfileForm({ profile, wallets }: { profile: FinancialProfile; wallets:
   };
 
   const save = async () => {
+    // Unmounting a focused input on router.back() crashes Android ("not a descendant of this view").
+    Keyboard.dismiss();
     setFormError(null);
     let body: Parameters<typeof updateProfile>[0];
     try {
