@@ -509,3 +509,30 @@ export interface BudgetForecast {
   projectedPeriodSpend: number;
   savingsRate: number | null;
 }
+
+// GET /api/budget/advice — advisor suggestions and how each is tracked.
+export type AdviceStatus = "open" | "accepted" | "dismissed" | "done" | "missed" | "expired";
+
+export type AdviceMetric =
+  | { type: "everyday_cap"; capPerDay: number; startDate: string; endDate: string }
+  | { type: "category_cap"; name: string; capPerDay: number; startDate: string; endDate: string }
+  | { type: "wallet_target"; walletId: number; walletName: string; target: number }
+  | { type: "manual"; allocation?: { type: string; pct: number }[]; amount?: number };
+
+export type AdviceProgress =
+  | { days: number; spent: number; avgPerDay: number; capPerDay: number; onTrack: boolean }
+  | { balance: number; target: number; pct: number };
+
+export interface AdviceItem {
+  id: number;
+  createdAt: string;
+  kind: string;
+  title: string;
+  body: string;
+  metric: AdviceMetric;
+  status: AdviceStatus;
+  expiresOn: string;
+  decidedAt: string | null;
+  outcome: string | null;
+  progress: AdviceProgress | null;
+}

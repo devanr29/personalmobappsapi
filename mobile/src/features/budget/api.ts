@@ -1,6 +1,7 @@
 import { apiClient, LONG_REQUEST_TIMEOUT_MS } from "@/api/client";
 import type { BudgetSnapshot } from "@/api/types";
 import type {
+  AdviceItem,
   AiAnswer,
   AiInsights,
   Alert,
@@ -364,4 +365,18 @@ export function getProfile() {
 
 export function updateProfile(input: Partial<Omit<FinancialProfile, "updatedAt">>) {
   return apiClient.patch<FinancialProfile>("/api/budget/profile", input);
+}
+
+export function listAdvice() {
+  return apiClient.get<{ items: AdviceItem[] }>("/api/budget/advice").then((r) => r.items);
+}
+
+export function generateAdvice() {
+  return apiClient.post<{ item: AdviceItem | null }>("/api/budget/advice/generate", undefined, {
+    timeoutMs: LONG_REQUEST_TIMEOUT_MS,
+  }).then((r) => r.item);
+}
+
+export function actOnAdvice(id: number, action: "accept" | "dismiss" | "done") {
+  return apiClient.post<{ item: AdviceItem }>(`/api/budget/advice/${id}/${action}`).then((r) => r.item);
 }
