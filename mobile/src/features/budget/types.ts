@@ -424,6 +424,7 @@ export interface AiAnswer {
   query: { query: string; category: string | null; amount: number | null };
   facts: AiFact[];
   source: "ai" | "rules";
+  chatId?: number;
 }
 
 // ================================================================

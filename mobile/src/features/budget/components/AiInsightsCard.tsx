@@ -1,12 +1,11 @@
 import { useCallback, useState } from "react";
-import { ArrowClockwise, PaperPlaneRight, Sparkle } from "phosphor-react-native";
-import { ActivityIndicator, TextInput } from "react-native";
+import { ArrowClockwise, Sparkle } from "phosphor-react-native";
+import { ActivityIndicator } from "react-native";
 
-import { ApiError } from "@/api/client";
 import { Card } from "@/components/Card";
 import { Skeleton } from "@/components/Skeleton";
-import { askBudget, getAiInsights } from "@/features/budget/api";
-import type { AiAnswer, AiInsights } from "@/features/budget/types";
+import { getAiInsights } from "@/features/budget/api";
+import type { AiInsights } from "@/features/budget/types";
 import { useResource } from "@/hooks/useResource";
 import { PressableScale } from "@/theme/motion";
 import { HStack, Stack, Text } from "@/theme/primitives";
@@ -15,8 +14,8 @@ import { useTheme } from "@/theme/ThemeProvider";
 type AiResource = { insights: AiInsights | null };
 
 /**
- * AI analysis of the current period plus a read-only "ask about your
- * budget" field. Fetched separately from the charts so a slow model call
+ * AI analysis of the current period (questions go to the Ask screen,
+ * app/(tabs)/budget/ask.tsx). Fetched separately from the charts so a slow model call
  * never holds up the rest of the Insights screen — this card has its own
  * skeleton and quietly disappears on error.
  */
@@ -101,73 +100,7 @@ export function AiInsightsCard({ revision }: { revision: number }) {
           </Text>
         ) : null}
 
-        <AskField />
       </Stack>
     </Card>
-  );
-}
-
-function AskField() {
-  const theme = useTheme();
-  const [question, setQuestion] = useState("");
-  const [asking, setAsking] = useState(false);
-  const [answer, setAnswer] = useState<AiAnswer | null>(null);
-  const [askError, setAskError] = useState<string | null>(null);
-
-  const canAsk = !asking && question.trim().length > 0;
-
-  const ask = useCallback(async () => {
-    const q = question.trim();
-    if (!q || asking) return;
-    setAsking(true);
-    setAskError(null);
-    try {
-      setAnswer(await askBudget(q));
-    } catch (err) {
-      setAskError(err instanceof ApiError ? err.message : "Couldn't get an answer.");
-    } finally {
-      setAsking(false);
-    }
-  }, [question, asking]);
-
-  return (
-    <Stack gap={2}>
-      <HStack align="center" gap={2} py={2} px={4} radius="pill" bg={theme.colors.bg}>
-        <TextInput
-          value={question}
-          onChangeText={setQuestion}
-          onSubmitEditing={ask}
-          placeholder="Ask about your budget… e.g. can I afford 500k?"
-          placeholderTextColor={theme.colors.neutral[500]}
-          style={{ flex: 1, ...theme.type.body, color: theme.colors.text, padding: theme.spacing[0] }}
-          returnKeyType="send"
-          maxLength={500}
-          accessibilityLabel="Ask a question about your budget"
-        />
-        <PressableScale
-          onPress={ask}
-          disabled={!canAsk}
-          accessibilityRole="button"
-          accessibilityLabel="Send question"
-          style={{ opacity: canAsk ? 1 : 0.4 }}
-        >
-          {asking ? (
-            <ActivityIndicator size="small" color={theme.colors.accent} />
-          ) : (
-            <PaperPlaneRight size={18} weight="fill" color={theme.colors.accent} />
-          )}
-        </PressableScale>
-      </HStack>
-      {askError ? (
-        <Text variant="caption" tone="negative">
-          {askError}
-        </Text>
-      ) : null}
-      {answer ? (
-        <Text variant="body" tone="secondary">
-          {answer.answer}
-        </Text>
-      ) : null}
-    </Stack>
   );
 }

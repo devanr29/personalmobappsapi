@@ -6,13 +6,14 @@ import { useTheme } from "@/theme/ThemeProvider";
 
 export type AskBarProps = {
   onPress: () => void;
+  label?: string;
 };
 
-export function AskBar({ onPress }: AskBarProps) {
+export function AskBar({ onPress, label = "Ask your assistant anything…" }: AskBarProps) {
   const theme = useTheme();
 
   return (
-    <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel="Ask your assistant anything">
+    <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
       <HStack
         align="center"
         gap={3}
@@ -24,7 +25,7 @@ export function AskBar({ onPress }: AskBarProps) {
       >
         <Sparkle size={18} weight="fill" color={theme.colors.accent} />
         <Text variant="body" tone="muted" style={{ flex: 1 }}>
-          Ask your assistant anything…
+          {label}
         </Text>
         <Microphone size={18} color={theme.colors.neutral[400]} />
       </HStack>

@@ -6,6 +6,7 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AnimatedCurrency } from "@/components/AnimatedCurrency";
+import { AskBar } from "@/components/AskBar";
 import { Card } from "@/components/Card";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
 import { FAB } from "@/components/FAB";
@@ -309,6 +310,7 @@ export default function BudgetOverviewScreen() {
                   </>
                 ) : (
                   <>
+                    <AskBar label="Ask your advisor anything…" onPress={() => router.push("/budget/ask")} />
                     <AdvisorPanel revision={revision} />
                     <AdviceSection revision={revision} />
                     <ReviewCard revision={revision} onApplied={handleSaved} />

@@ -64,9 +64,14 @@ export function getAiInsights(refresh = false) {
   return apiClient.get<AiInsights | null>(`/api/budget/insights/ai${refresh ? "?refresh=1" : ""}`);
 }
 
-export function askBudget(question: string) {
+/** One turn of an Ask conversation: omit chatId to start one, then pass back the chatId it returns. */
+export function askBudget(question: string, chatId?: number | null) {
   // The agent may take several model rounds plus a fallback pass.
-  return apiClient.post<AiAnswer | null>("/api/budget/ask", { question }, { timeoutMs: LONG_REQUEST_TIMEOUT_MS });
+  return apiClient.post<AiAnswer | null>(
+    "/api/budget/ask",
+    { question, converse: true, ...(chatId ? { chatId } : {}) },
+    { timeoutMs: LONG_REQUEST_TIMEOUT_MS },
+  );
 }
 
 export function getCategoryPatterns(months = 12) {
