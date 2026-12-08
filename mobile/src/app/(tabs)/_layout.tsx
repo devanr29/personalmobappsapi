@@ -3,7 +3,6 @@ import { Tabs, TabList, TabSlot, TabTrigger } from "expo-router/ui";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { GlassSurface } from "@/components/GlassSurface";
 import { TabButton } from "@/components/tabs/TabButton";
 import { HStack } from "@/theme/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -24,8 +23,16 @@ export default function TabLayout() {
         <TabTrigger name="budget" href="/budget" />
         <TabTrigger name="more" href="/more" />
       </TabList>
-      <GlassSurface style={{ borderTopWidth: 1, borderTopColor: theme.colors.divider }}>
-        <HStack style={{ paddingBottom: insets.bottom }}>
+      {/* Floating ink capsule. It sits in its own strip below the content (not over it), so
+          no screen has to pad for it. */}
+      <View style={{ backgroundColor: theme.colors.bg, paddingHorizontal: theme.spacing[5], paddingTop: theme.spacing[2], paddingBottom: Math.max(insets.bottom, theme.spacing[3]) }}>
+        <HStack
+          align="center"
+          p={1.5}
+          radius="pill"
+          bg={theme.colors.ink}
+          style={{ ...theme.elevation.md, borderCurve: "continuous" }}
+        >
           <TabTrigger name="index" asChild>
             <TabButton IconComponent={House} label="Home" />
           </TabTrigger>
@@ -42,7 +49,7 @@ export default function TabLayout() {
             <TabButton IconComponent={SquaresFour} label="More" />
           </TabTrigger>
         </HStack>
-      </GlassSurface>
+      </View>
     </Tabs>
   );
 }
