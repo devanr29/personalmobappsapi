@@ -94,13 +94,34 @@ def test_pull_accounts_creates_wallet_and_link():
             _cleanup_wallet(link["local_id"])
 
 
-def test_pull_accounts_skips_non_idr_currency():
+def test_pull_accounts_skips_non_idr_currency_without_a_rate():
     account = {"id": "acc-remote-usd", "name": "_TestWalletSyncUSD", "accountType": "Cash", "currencyCode": "USD", "initialBalance": 100}
     client = FakeClient(pages={"/v1/api/accounts": [account]})
     result = sync._pull_accounts(client, cursor=None, apply=True)
     assert result["created"] == 0
     assert len(result["skipped"]) == 1
     assert repo.get_link_by_remote(sync.ENTITY_ACCOUNT, "acc-remote-usd") is None
+
+
+def test_pull_accounts_converts_a_foreign_investment_account_with_wallets_ratio():
+    account = {"id": "acc-remote-btc", "name": "_TestWalletSyncBTC", "accountType": "Investment", "currencyCode": "USD",
+               "excludeFromStats": True, "balance": {"initial": 83.68, "currentBalance": 158.71}}
+    record = {"id": "rec-btc", "accountId": "acc-remote-btc", "amount": {"value": 120, "currencyCode": "USD"},
+              "convertedAmount": {"value": 2208744.79, "ratio": 18406.2, "currencyCode": "IDR"}}
+    client = FakeClient(pages={"/v1/api/accounts": [account], "/v1/api/records": [record]})
+    result = sync._pull_accounts(client, cursor=None, apply=True)
+    link = repo.get_link_by_remote(sync.ENTITY_ACCOUNT, "acc-remote-btc")
+    try:
+        assert result["created"] == 1
+        wallet = repo.get_wallet(link["local_id"])
+        assert wallet["kind"] == "investment" and not wallet["spendable"]
+        assert wallet["wallet_balance"] == round(158.71 * 18406.2)
+        # Its records stay out of the budget: they'd count as income or spend.
+        pulled = sync._pull_records(client, cursor=None, payroll_day=25, conn=db_conn(), apply=True)
+        assert pulled["created"] == 0 and pulled["skipped"][0]["reason"] == "non-IDR account record"
+    finally:
+        if link:
+            _cleanup_wallet(link["local_id"])
 
 
 # ================================================================

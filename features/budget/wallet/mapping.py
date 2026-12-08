@@ -75,7 +75,7 @@ def is_restricted_category(remote_category_id) -> bool:
     return remote_category_id in RESTRICTED_CATEGORY_IDS
 
 
-def round_idr(value) -> int:
+def round_idr(value, rate=1) -> int:
     """Accepts either a bare number or a MonetaryAmount-shaped object
     ({"value": ..., "currencyCode": ...}) — confirmed against the live API
     2026-08-12: goals' targetAmount/initialAmount and records' amount both
@@ -86,14 +86,15 @@ def round_idr(value) -> int:
         value = value.get("value")
     if value is None:
         return 0
-    return int(round(float(value)))
+    return int(round(float(value) * rate))
 
 
 # ================================================================
 # ACCOUNTS <-> WALLETS
 # ================================================================
-def account_to_wallet_fields(account: dict) -> dict:
-    """account must already be confirmed currencyCode == 'IDR' by the
+def account_to_wallet_fields(account: dict, rate=1) -> dict:
+    """rate converts a foreign account to IDR (sync._idr_rate); otherwise
+    the account must already be confirmed currencyCode == 'IDR' by the
     caller — the local ledger has no currency column, so a non-IDR
     account's opening_balance can't be represented and must be skipped
     upstream (sync.py's skip list), not silently misconverted here.
@@ -111,8 +112,8 @@ def account_to_wallet_fields(account: dict) -> dict:
     return {
         "name": account["name"],
         "kind": _ACCOUNT_TYPE_TO_KIND.get(account.get("accountType"), "cash"),
-        "opening_balance": round_idr(opening_balance),
-        "wallet_balance": None if balance.get("currentBalance") is None else round_idr(balance["currentBalance"]),
+        "opening_balance": round_idr(opening_balance, rate),
+        "wallet_balance": None if balance.get("currentBalance") is None else round_idr(balance["currentBalance"], rate),
         "spendable": not account.get("excludeFromStats", False),
         "archived": bool(account.get("archived", False)),
     }

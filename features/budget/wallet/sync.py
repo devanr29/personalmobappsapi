@@ -231,6 +231,16 @@ def _now() -> str:
 # same resolve/skip logic so a preview can't lie about what a real run
 # would do.
 # ================================================================
+def _idr_rate(client, account_id):
+    """IDR per unit of a foreign account's currency. Wallet has no rates
+    endpoint, but a record fetched with convertTo=IDR carries its own
+    ratio. None when the account has no records to read one from."""
+    record = next(iter(client.paginate("/v1/api/records", page_size=1, accountId=account_id,
+                                       convertTo="IDR", recordDate=f"gte.{_RECORD_DATE_FLOOR}")), None)
+    ratio = ((record or {}).get("convertedAmount") or {}).get("ratio")
+    return float(ratio) if ratio else None
+
+
 def _pull_accounts(client, cursor, apply=True) -> dict:
     result = {"created": 0, "updated": 0, "skipped": []}
     # Always a full fetch (a handful of accounts, one page): currentBalance moves
@@ -243,11 +253,14 @@ def _pull_accounts(client, cursor, apply=True) -> dict:
         updated_at = account.get("updatedAt")
         if updated_at and (not max_updated or updated_at > max_updated):
             max_updated = updated_at
+        rate = 1
         if account.get("currencyCode") != "IDR":
-            result["skipped"].append({"remoteId": remote_id, "name": account.get("name"), "reason": "non-IDR currency"})
-            continue
+            rate = _idr_rate(client, remote_id)
+            if rate is None:
+                result["skipped"].append({"remoteId": remote_id, "name": account.get("name"), "reason": "non-IDR currency, no rate"})
+                continue
 
-        fields = mapping.account_to_wallet_fields(account)
+        fields = mapping.account_to_wallet_fields(account, rate=rate)
         link = repo.get_link_by_remote(ENTITY_ACCOUNT, remote_id)
         if link:
             if apply:
@@ -343,6 +356,13 @@ def _pull_records(client, cursor, payroll_day, conn, apply=True, deadline=None) 
             updated_at = record.get("updatedAt")
             if updated_at and (not max_updated or updated_at > max_updated):
                 max_updated = updated_at
+
+            amount = record.get("amount")
+            if isinstance(amount, dict) and amount.get("currencyCode", "IDR") != "IDR":
+                # A foreign (e.g. investment) account is pulled for its balance only;
+                # its records would count as income/spend in the budget.
+                result["skipped"].append({"remoteId": remote_id, "reason": "non-IDR account record"})
+                continue
 
             account_link = repo.get_link_by_remote(ENTITY_ACCOUNT, record.get("accountId"), conn=conn)
             if account_link is None:
