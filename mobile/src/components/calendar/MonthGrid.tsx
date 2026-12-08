@@ -1,7 +1,8 @@
 import * as Haptics from "expo-haptics";
 import { CaretLeft, CaretRight } from "phosphor-react-native";
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
+import Svg, { Circle, Defs, Line, Pattern } from "react-native-svg";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   FadeIn,
@@ -16,6 +17,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import type { CalendarEvent } from "@/api/types";
+import { IconButton } from "@/components/IconButton";
 import { easing, PressableScale } from "@/theme/motion";
 import { HStack, Stack, Text } from "@/theme/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -26,7 +28,6 @@ const WEEKDAY_LABELS = ["M", "T", "W", "T", "F", "S", "S"];
 const CELL_HEIGHT = 50;
 const PILL_SIZE = 34;
 const PILL_TOP = 4;
-const MAX_DOTS = 3;
 const SLIDE_DISTANCE = 56;
 const SWIPE_DISTANCE = 50;
 const SWIPE_VELOCITY = 500;
@@ -82,11 +83,11 @@ export function MonthGrid({ year, month, selected, eventsByDay, stale, onSelect,
     <Stack gap={3}>
       <HStack align="center" justify="space-between">
         <Animated.View key={`${year}-${month}`} entering={FadeIn.duration(motion.duration.base)}>
-          <Text variant="title" accessibilityRole="header">
+          <Text variant="heading" accessibilityRole="header">
             {formatMonthTitle(year, month)}
           </Text>
         </Animated.View>
-        <HStack align="center" gap={1}>
+        <HStack align="center" gap={2}>
           {showToday ? (
             <Animated.View entering={FadeIn.duration(motion.duration.fast)} exiting={FadeOut.duration(motion.duration.fast)}>
               <PressableScale
@@ -98,24 +99,16 @@ export function MonthGrid({ year, month, selected, eventsByDay, stale, onSelect,
                 accessibilityRole="button"
                 accessibilityLabel="Jump to today"
               >
-                <Stack py={1.5} px={3} radius="pill" bg={theme.colors.accentRamp[900]}>
-                  <Text variant="meta" tone="accent" style={{ fontFamily: theme.fontFamily.medium }}>
+                <Stack px={4} radius="pill" bg={theme.colors.surfaceMuted} justify="center" style={{ minHeight: 40 }}>
+                  <Text variant="label" style={{ fontFamily: theme.fontFamily.medium }}>
                     Today
                   </Text>
                 </Stack>
               </PressableScale>
             </Animated.View>
           ) : null}
-          <PressableScale onPress={() => changeMonth(-1)} accessibilityRole="button" accessibilityLabel="Previous month" hitSlop={6}>
-            <Stack p={2}>
-              <CaretLeft size={20} color={theme.colors.text} />
-            </Stack>
-          </PressableScale>
-          <PressableScale onPress={() => changeMonth(1)} accessibilityRole="button" accessibilityLabel="Next month" hitSlop={6}>
-            <Stack p={2}>
-              <CaretRight size={20} color={theme.colors.text} />
-            </Stack>
-          </PressableScale>
+          <IconButton IconComponent={CaretLeft} accessibilityLabel="Previous month" onPress={() => changeMonth(-1)} />
+          <IconButton IconComponent={CaretRight} accessibilityLabel="Next month" onPress={() => changeMonth(1)} />
         </HStack>
       </HStack>
 
@@ -191,8 +184,43 @@ function MonthPage({ year, month, width, selected, eventsByDay, direction, onSel
     }),
   );
 
+  // Consecutive days with events in one week row merge into a single lavender pill
+  // (the reference's range pills). A lone busy day is just a circle.
+  const runs: { row: number; from: number; to: number; inMonth: boolean }[] = [];
+  weeks.forEach((week, row) => {
+    let from = -1;
+    week.forEach((date, col) => {
+      const busy = (eventsByDay.get(wibDayKey(date))?.length ?? 0) > 0;
+      if (busy && from < 0) from = col;
+      const endsHere = from >= 0 && (!busy || col === 6);
+      if (endsHere) {
+        const to = busy ? col : col - 1;
+        runs.push({ row, from, to, inMonth: wibParts(week[from]).month === month });
+        from = -1;
+      }
+    });
+  });
+
   return (
     <Animated.View entering={entering} exiting={exiting} style={{ position: "absolute", top: 0, left: 0, right: 0 }}>
+      {width > 0
+        ? runs.map((r) => (
+            <View
+              key={`${r.row}-${r.from}`}
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                top: r.row * CELL_HEIGHT + PILL_TOP,
+                left: r.from * cellWidth + (cellWidth - PILL_SIZE) / 2,
+                width: (r.to - r.from) * cellWidth + PILL_SIZE,
+                height: PILL_SIZE,
+                borderRadius: PILL_SIZE / 2,
+                backgroundColor: theme.colors.lavender,
+                opacity: r.inMonth ? 1 : 0.45,
+              }}
+            />
+          ))
+        : null}
       {width > 0 && selectedCell ? <SelectionPill cell={selectedCell} cellWidth={cellWidth} /> : null}
       {weeks.map((week, row) => (
         <HStack key={row} style={{ height: CELL_HEIGHT }}>
@@ -206,8 +234,8 @@ function MonthPage({ year, month, width, selected, eventsByDay, direction, onSel
                 isToday={key === todayKey}
                 isSelected={key === selectedKey}
                 eventCount={eventsByDay.get(key)?.length ?? 0}
+                allDay={eventsByDay.get(key)?.some((e) => e.allDay) ?? false}
                 onSelect={onSelect}
-                accent={theme.colors.accent}
               />
             );
           })}
@@ -256,17 +284,22 @@ type DayCellProps = {
   isToday: boolean;
   isSelected: boolean;
   eventCount: number;
-  accent: string;
+  /** Has an all-day event: drawn as a striped circle (pattern, not just color). */
+  allDay: boolean;
   onSelect: (date: Date) => void;
 };
 
-const DayCell = memo(function DayCell({ date, inMonth, isToday, isSelected, eventCount, accent, onSelect }: DayCellProps) {
+const DayCell = memo(function DayCell({ date, inMonth, isToday, isSelected, eventCount, allDay, onSelect }: DayCellProps) {
   const theme = useTheme();
   const { day } = wibParts(date);
-  const dots = Math.min(eventCount, MAX_DOTS);
 
-  const textColor = isSelected ? theme.colors.bg : isToday ? accent : inMonth ? theme.colors.text : theme.colors.neutral[600];
-  const dotColor = inMonth ? accent : theme.colors.neutral[700];
+  const textColor = isSelected
+    ? theme.colors.onAccent
+    : isToday
+      ? theme.colors.onHighlight
+      : inMonth
+        ? theme.colors.text
+        : theme.colors.neutral[600];
 
   return (
     <Pressable
@@ -277,7 +310,7 @@ const DayCell = memo(function DayCell({ date, inMonth, isToday, isSelected, even
       }}
       accessibilityRole="button"
       accessibilityState={{ selected: isSelected }}
-      accessibilityLabel={`${day}${isToday ? ", today" : ""}${eventCount ? `, ${eventCount} event${eventCount === 1 ? "" : "s"}` : ""}`}
+      accessibilityLabel={`${day}${isToday ? ", today" : ""}${eventCount ? `, ${eventCount} event${eventCount === 1 ? "" : "s"}` : ""}${allDay ? ", all-day" : ""}`}
     >
       <View
         style={{
@@ -287,27 +320,61 @@ const DayCell = memo(function DayCell({ date, inMonth, isToday, isSelected, even
           borderRadius: PILL_SIZE / 2,
           alignItems: "center",
           justifyContent: "center",
-          borderWidth: isToday && !isSelected ? 1.5 : 0,
-          borderColor: accent,
+          backgroundColor: isToday && !isSelected ? theme.colors.highlight : "transparent",
         }}
       >
+        {allDay && !isSelected && !isToday ? <Hatch color={theme.colors.lavenderStrong} /> : null}
         <Text
           variant="body"
           numeric
-          style={{ color: textColor, fontFamily: isSelected || isToday ? theme.fontFamily.bold : theme.fontFamily.regular }}
+          style={{ color: textColor, fontFamily: isSelected || isToday ? theme.fontFamily.semiBold : theme.fontFamily.regular }}
         >
           {day}
         </Text>
       </View>
-      <HStack gap={0.5} style={{ marginTop: theme.spacing[1], height: 5 }}>
-        {Array.from({ length: dots }, (_, i) => (
-          <Animated.View
-            key={i}
-            entering={FadeIn.delay(i * motion.staggerStep).duration(motion.duration.base)}
-            style={{ width: 5, height: 5, borderRadius: theme.radius.full, backgroundColor: dotColor }}
-          />
-        ))}
-      </HStack>
     </Pressable>
   );
 });
+
+/** Diagonal stripes in a circle: the reference's hatched "blocked" day. */
+function Hatch({ color }: { color: string }) {
+  const r = PILL_SIZE / 2;
+  return (
+    <Svg width={PILL_SIZE} height={PILL_SIZE} style={{ position: "absolute" }} pointerEvents="none">
+      <Defs>
+        <Pattern id="hatch" patternUnits="userSpaceOnUse" width={5} height={5} patternTransform="rotate(45)">
+          <Line x1={0} y1={0} x2={0} y2={5} stroke={color} strokeWidth={1.5} />
+        </Pattern>
+      </Defs>
+      <Circle cx={r} cy={r} r={r - 0.75} fill="url(#hatch)" stroke={color} strokeWidth={1.5} />
+    </Svg>
+  );
+}
+
+/** What the grid's marks mean. Color plus shape, never color alone. */
+export function CalendarLegend() {
+  const theme = useTheme();
+  const items: { label: string; swatch: ReactNode }[] = [
+    { label: "Today", swatch: <Swatch bg={theme.colors.highlight} /> },
+    { label: "Selected", swatch: <Swatch bg={theme.colors.accent} /> },
+    { label: "Has events", swatch: <Swatch bg={theme.colors.lavender} wide /> },
+    { label: "All-day", swatch: <View style={{ width: 14, height: 14 }}><Svg width={14} height={14}><Defs><Pattern id="lg" patternUnits="userSpaceOnUse" width={4} height={4} patternTransform="rotate(45)"><Line x1={0} y1={0} x2={0} y2={4} stroke={theme.colors.lavenderStrong} strokeWidth={1.2} /></Pattern></Defs><Circle cx={7} cy={7} r={6.25} fill="url(#lg)" stroke={theme.colors.lavenderStrong} strokeWidth={1.2} /></Svg></View> },
+  ];
+  return (
+    <HStack wrap columnGap={4} rowGap={2}>
+      {items.map((it) => (
+        <HStack key={it.label} align="center" gap={2}>
+          {it.swatch}
+          <Text variant="label" tone="secondary">
+            {it.label}
+          </Text>
+        </HStack>
+      ))}
+    </HStack>
+  );
+}
+
+function Swatch({ bg, wide }: { bg: string; wide?: boolean }) {
+  const theme = useTheme();
+  return <View style={{ width: wide ? 24 : 14, height: 14, borderRadius: theme.radius.full, backgroundColor: bg }} />;
+}

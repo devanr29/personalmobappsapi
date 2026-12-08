@@ -5,16 +5,16 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { createEvent, deleteEvent, listEventsRange } from "@/api/events";
 import type { CalendarEvent } from "@/api/types";
-import { DayAgenda, indexEventsByDay, MonthGrid } from "@/components/calendar";
+import { CalendarLegend, DayAgenda, indexEventsByDay, MonthGrid } from "@/components/calendar";
 import { Card } from "@/components/Card";
 import { ComposeSheet } from "@/components/ComposeSheet";
 import { ErrorState } from "@/components/ErrorState";
 import { FAB } from "@/components/FAB";
 import { Skeleton } from "@/components/Skeleton";
 import { useResource } from "@/hooks/useResource";
-import { HStack, Stack } from "@/theme/primitives";
+import { HStack, Stack, Text } from "@/theme/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
-import { addMonths, monthMatrix, wibDate, wibDayKey, wibParts } from "@/utils/date";
+import { addMonths, formatLongDate, monthMatrix, wibDate, wibDayKey, wibParts } from "@/utils/date";
 
 type MonthEvents = { key: string; events: CalendarEvent[] };
 
@@ -45,6 +45,16 @@ export default function CalendarScreen() {
   const stale = data !== null && data.key !== monthKey;
   const eventsByDay = useMemo(() => (stale || !data ? new Map<string, CalendarEvent[]>() : indexEventsByDay(data.events)), [data, stale]);
   const dayEvents = eventsByDay.get(wibDayKey(selected)) ?? [];
+
+  // Month-at-a-glance tiles, counted over in-month days only.
+  const inMonthDays = weeks.flat().filter((d) => wibParts(d).month === visible.month);
+  const monthEventIds = new Set(inMonthDays.flatMap((d) => (eventsByDay.get(wibDayKey(d)) ?? []).map((e) => e.id)));
+  const busyDays = inMonthDays.filter((d) => (eventsByDay.get(wibDayKey(d))?.length ?? 0) > 0).length;
+  const tiles = [
+    { label: "Events this month", value: String(monthEventIds.size), variant: "tint" as const },
+    { label: "Days with plans", value: String(busyDays), variant: "lavender" as const },
+    { label: "Free days", value: String(inMonthDays.length - busyDays), variant: "plain" as const },
+  ];
 
   const changeMonth = (delta: number) => {
     const next = addMonths(visible.year, visible.month, delta);
@@ -92,9 +102,35 @@ export default function CalendarScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.bg }} edges={["top"]}>
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ padding: theme.spacing[4], paddingBottom: theme.spacing[12] * 2, gap: theme.spacing[5] }}
+        contentContainerStyle={{ padding: theme.spacing[5], paddingTop: theme.spacing[4], paddingBottom: theme.spacing[12] * 2, gap: theme.spacing[6] }}
       >
-        <Card>
+        <Stack gap={1}>
+          <Text variant="label" tone="muted">
+            {formatLongDate(new Date())}
+          </Text>
+          <Text variant="display" accessibilityRole="header">
+            Your schedule
+          </Text>
+        </Stack>
+
+        {data !== null && !stale ? (
+          <HStack gap={3}>
+            {tiles.map((t) => (
+              <Card key={t.label} variant={t.variant} padding={3} style={{ flex: 1 }}>
+                <Stack gap={1}>
+                  <Text variant="bigNumber" numeric>
+                    {t.value}
+                  </Text>
+                  <Text variant="meta" tone="muted">
+                    {t.label}
+                  </Text>
+                </Stack>
+              </Card>
+            ))}
+          </HStack>
+        ) : null}
+
+        <Stack gap={4}>
           {loading && data === null ? (
             <CalendarSkeleton />
           ) : (
@@ -109,7 +145,8 @@ export default function CalendarScreen() {
               onToday={goToday}
             />
           )}
-        </Card>
+          <CalendarLegend />
+        </Stack>
 
         {data !== null && !stale ? <DayAgenda date={selected} events={dayEvents} onDelete={handleDelete} /> : null}
       </ScrollView>

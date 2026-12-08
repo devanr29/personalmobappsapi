@@ -237,8 +237,8 @@ function TimelineRow({ slot, index, past, ongoing, isLast, onDelete }: TimelineR
 function EventCard({ title, accentBar, children }: { title: string; accentBar?: boolean; children: ReactNode }) {
   const theme = useTheme();
   return (
-    <HStack radius="md" bg={theme.colors.surface} elevationLevel="sm" style={{ overflow: "hidden" }}>
-      <View style={{ width: 3, backgroundColor: accentBar ? theme.colors.accent : theme.colors.neutral[800] }} />
+    <HStack radius="md" bg={theme.colors.surfaceMuted} style={{ overflow: "hidden", borderCurve: "continuous" }}>
+      <View style={{ width: 4, backgroundColor: accentBar ? theme.colors.accent : theme.colors.lavenderStrong }} />
       <Stack flex={1} gap={1} py={3} px={3}>
         <Text variant="bodyStrong" numberOfLines={2}>
           {title}
