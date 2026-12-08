@@ -125,3 +125,13 @@ def camel_budget_breakdown(data: dict) -> dict:
         "daysLeft": data["days_left"],
         "statusLevel": data["status_level"],
     }
+
+
+def camel_profile(p: dict) -> dict:
+    return {
+        "monthlyIncome": p["monthly_income"], "emergencyFundTarget": p["emergency_fund_target"],
+        "emergencyFundWalletId": p["emergency_fund_wallet_id"], "riskTolerance": p["risk_tolerance"],
+        "debts": [{"name": d["name"], "balance": d["balance"], "ratePct": d["rate_pct"], "minPayment": d["min_payment"]}
+                  for d in p["debts"]],
+        "investments": p["investments"], "notes": p["notes"], "updatedAt": p["updated_at"],
+    }

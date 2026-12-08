@@ -29,26 +29,19 @@ def _run(**overrides):
 # ================================================================
 # daily_checkin
 # ================================================================
-def test_daily_checkin_fires_after_configured_time():
-    alerts = _run(now=datetime.datetime(2026, 8, 3, 21, 0))
-    kinds = [a["kind"] for a in alerts]
-    assert "daily_checkin" in kinds
-
-
-def test_daily_checkin_does_not_fire_before_configured_time():
-    alerts = _run(now=datetime.datetime(2026, 8, 3, 10, 0))
-    kinds = [a["kind"] for a in alerts]
-    assert "daily_checkin" not in kinds
+def test_daily_checkin_fires_only_when_the_checkin_job_asks():
+    assert "daily_checkin" in [a["kind"] for a in _run(checkin=True)]
+    assert "daily_checkin" not in [a["kind"] for a in _run()]
 
 
 def test_daily_checkin_disabled_never_fires():
     prefs = {**DEFAULT_PREFS, "daily_checkin_enabled": False}
-    alerts = _run(now=datetime.datetime(2026, 8, 3, 21, 0), prefs=prefs)
+    alerts = _run(prefs=prefs, checkin=True)
     assert "daily_checkin" not in [a["kind"] for a in alerts]
 
 
 def test_daily_checkin_ref_key_is_the_date():
-    alerts = _run(now=datetime.datetime(2026, 8, 3, 21, 0))
+    alerts = _run(now=datetime.datetime(2026, 8, 3, 23, 59), checkin=True)
     checkin = next(a for a in alerts if a["kind"] == "daily_checkin")
     assert checkin["ref_key"] == "2026-08-03"
 
@@ -176,16 +169,13 @@ def test_run_budget_alerts_logs_and_dedupes(budget_env, monkeypatch):
     repo.create_wallet("Cash", opening_balance=1_000_000, is_default=True)
     monkeypatch.setattr("push.send_push_notification", lambda *a, **k: False)
 
-    # Explicit now= (past daily_checkin_time) — the same reason
-    # evaluate_alerts()'s own tests fix `now`, below: whether any alert
-    # fires depends on wall-clock time, so leaving this to the real clock
-    # made the test pass or fail depending only on what time it happened
-    # to run.
+    # checkin=True guarantees at least one alert (the daily check-in) and a
+    # fixed now= keeps its date ref_key stable across both runs.
     now = datetime.datetime(2026, 8, 3, 21, 0)
-    first_run = alerts_module.run_budget_alerts(now=now)
+    first_run = alerts_module.run_budget_alerts(now=now, checkin=True)
     assert len(first_run) > 0
 
-    second_run = alerts_module.run_budget_alerts(now=now)
+    second_run = alerts_module.run_budget_alerts(now=now, checkin=True)
     assert second_run == []  # every alert from the first run is now deduped
 
     logged, _ = repo.get_alerts(limit=50)
@@ -207,7 +197,7 @@ def test_run_budget_alerts_logs_even_when_push_fails(budget_env, monkeypatch):
     repo.create_wallet("Cash", opening_balance=1_000_000, is_default=True)
     monkeypatch.setattr("push.send_push_notification", lambda *a, **k: False)
 
-    alerts_module.run_budget_alerts(now=datetime.datetime(2026, 8, 3, 21, 0))
+    alerts_module.run_budget_alerts(now=datetime.datetime(2026, 8, 3, 21, 0), checkin=True)
     logged, _ = repo.get_alerts(limit=50)
     assert len(logged) > 0
     assert all(not a["delivered"] for a in logged)
@@ -217,7 +207,7 @@ def test_mark_alert_read_updates_unread_count(budget_env, monkeypatch):
     alerts_module, service, repo = budget_env
     repo.create_wallet("Cash", opening_balance=1_000_000, is_default=True)
     monkeypatch.setattr("push.send_push_notification", lambda *a, **k: False)
-    alerts_module.run_budget_alerts(now=datetime.datetime(2026, 8, 3, 21, 0))
+    alerts_module.run_budget_alerts(now=datetime.datetime(2026, 8, 3, 21, 0), checkin=True)
 
     _, unread_before = repo.get_alerts()
     assert unread_before > 0
@@ -226,3 +216,30 @@ def test_mark_alert_read_updates_unread_count(budget_env, monkeypatch):
     repo.mark_alert_read(logged[0]["id"])
     _, unread_after = repo.get_alerts()
     assert unread_after == unread_before - 1
+
+
+def test_run_daily_checkin_syncs_then_checks_in(budget_env, monkeypatch):
+    alerts_module, service, repo = budget_env
+    repo.create_wallet("Cash", opening_balance=1_000_000, is_default=True)
+    monkeypatch.setattr("push.send_push_notification", lambda *a, **k: False)
+    from features.budget.wallet import sync as wallet_sync
+    pulls = [{"records": {"hasMore": True}}, {"records": {"hasMore": False}}]
+    monkeypatch.setattr(wallet_sync, "pull_all", lambda **k: pulls.pop(0))
+
+    fired = alerts_module.run_daily_checkin(now=datetime.datetime(2026, 8, 3, 23, 59))
+    assert pulls == []  # kept pulling until caught up
+    assert [a["ref_key"] for a in fired if a["kind"] == "daily_checkin"] == ["2026-08-03"]
+
+
+def test_run_daily_checkin_still_checks_in_when_sync_fails(budget_env, monkeypatch):
+    alerts_module, service, repo = budget_env
+    repo.create_wallet("Cash", opening_balance=1_000_000, is_default=True)
+    monkeypatch.setattr("push.send_push_notification", lambda *a, **k: False)
+    from features.budget.wallet import sync as wallet_sync
+
+    def boom(**k):
+        raise RuntimeError("Wallet down")
+    monkeypatch.setattr(wallet_sync, "pull_all", boom)
+
+    fired = alerts_module.run_daily_checkin(now=datetime.datetime(2026, 8, 3, 23, 59))
+    assert "daily_checkin" in [a["kind"] for a in fired]

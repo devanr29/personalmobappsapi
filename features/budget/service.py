@@ -1253,3 +1253,74 @@ def contribute_to_goal(goal_id, amount, wallet_id=None, occurred_at=None):
         _normalize_occurred_at(occurred_at) or str(now_jkt()),
     )
     return {"goal": repo.get_goal(goal_id), "transaction": txn, "saved": repo.goal_saved(goal_id)}, get_summary()
+
+
+# ================================================================
+# FINANCIAL PROFILE — what the AI advisor knows beyond the ledger
+# ================================================================
+RISK_TOLERANCES = ("low", "medium", "high")
+INVESTMENT_TYPES = ("deposito", "rdpu", "sbn", "bond_fund", "index_fund", "stocks", "gold", "crypto", "other")
+
+
+def _amount(value, label):
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise BudgetValidationError(f"{label} must be a whole rupiah amount of 0 or more.")
+    return value
+
+
+def _clean_debts(debts):
+    if not isinstance(debts, list):
+        raise BudgetValidationError("debts must be a list.")
+    cleaned = []
+    for d in debts:
+        name = (d.get("name") or "").strip() if isinstance(d, dict) else ""
+        if not name:
+            raise BudgetValidationError("Each debt needs a name.")
+        rate = d.get("ratePct", 0)
+        if isinstance(rate, bool) or not isinstance(rate, (int, float)) or not 0 <= rate <= 100:
+            raise BudgetValidationError("ratePct must be a yearly percentage between 0 and 100.")
+        cleaned.append({"name": name[:60], "balance": _amount(d.get("balance", 0), "balance") or 0,
+                        "rate_pct": rate, "min_payment": _amount(d.get("minPayment", 0), "minPayment") or 0})
+    return cleaned
+
+
+def _clean_investments(investments):
+    if not isinstance(investments, list):
+        raise BudgetValidationError("investments must be a list.")
+    cleaned = []
+    for i in investments:
+        kind = i.get("type") if isinstance(i, dict) else None
+        if kind not in INVESTMENT_TYPES:
+            raise BudgetValidationError(f"Investment type must be one of {list(INVESTMENT_TYPES)}.")
+        cleaned.append({"type": kind, "amount": _amount(i.get("amount", 0), "amount") or 0})
+    return cleaned
+
+
+def update_profile(body):
+    """PATCH semantics: only the camelCase keys present change."""
+    profile = repo.get_profile()
+    if "monthlyIncome" in body:
+        profile["monthly_income"] = _amount(body["monthlyIncome"], "monthlyIncome")
+    if "emergencyFundTarget" in body:
+        profile["emergency_fund_target"] = _amount(body["emergencyFundTarget"], "emergencyFundTarget")
+    if "emergencyFundWalletId" in body:
+        wallet_id = body["emergencyFundWalletId"]
+        if wallet_id is not None and (not isinstance(wallet_id, int) or repo.get_wallet(wallet_id) is None):
+            raise BudgetValidationError(f"Unknown emergencyFundWalletId {wallet_id}.")
+        profile["emergency_fund_wallet_id"] = wallet_id
+    if "riskTolerance" in body:
+        if body["riskTolerance"] not in (None, *RISK_TOLERANCES):
+            raise BudgetValidationError(f"riskTolerance must be one of {list(RISK_TOLERANCES)}.")
+        profile["risk_tolerance"] = body["riskTolerance"]
+    if "debts" in body:
+        profile["debts"] = _clean_debts(body["debts"])
+    if "investments" in body:
+        profile["investments"] = _clean_investments(body["investments"])
+    if "notes" in body:
+        notes = body["notes"]
+        if notes is not None and not isinstance(notes, str):
+            raise BudgetValidationError("notes must be text.")
+        profile["notes"] = (notes or "").strip()[:1000] or None
+    return repo.save_profile(profile)

@@ -7,6 +7,8 @@ SQL text below is built by concatenation rather than f-strings/.format()
 so it reads unambiguously as "identifiers from a fixed allowlist", never
 as string-interpolated user input — every actual value still travels as a
 bound parameter (the ? placeholders)."""
+import json
+
 from config import now_jkt
 from db import db_conn
 
@@ -1627,3 +1629,38 @@ def delete_link(entity_type, local_id):
     )
     conn.commit()
     conn.close()
+
+
+# ================================================================
+# FINANCIAL PROFILE — singleton row read by the AI advisor
+# ================================================================
+_PROFILE_COLS = ("monthly_income", "emergency_fund_target", "emergency_fund_wallet_id",
+                 "risk_tolerance", "debts", "investments", "notes", "updated_at")
+
+
+def get_profile():
+    """The profile, or every field empty when it was never saved."""
+    conn = db_conn()
+    row = conn.execute("SELECT " + ", ".join(_PROFILE_COLS) + " FROM budget_profile WHERE id = 1").fetchone()
+    conn.close()
+    if row is None:
+        return {**dict.fromkeys(_PROFILE_COLS), "debts": [], "investments": []}
+    profile = dict(zip(_PROFILE_COLS, row))
+    profile["debts"] = json.loads(profile["debts"] or "[]")
+    profile["investments"] = json.loads(profile["investments"] or "[]")
+    return profile
+
+
+def save_profile(profile):
+    """Upserts the whole row (service.py merges and validates first)."""
+    values = [profile[c] for c in _PROFILE_COLS[:4]] + [
+        json.dumps(profile["debts"]), json.dumps(profile["investments"]), profile["notes"], str(now_jkt())]
+    conn = db_conn()
+    conn.execute(
+        "INSERT INTO budget_profile (id, " + ", ".join(_PROFILE_COLS) + ") VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?) "
+        "ON CONFLICT (id) DO UPDATE SET " + ", ".join(f"{c} = excluded.{c}" for c in _PROFILE_COLS),
+        values,
+    )
+    conn.commit()
+    conn.close()
+    return get_profile()

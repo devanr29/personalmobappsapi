@@ -221,3 +221,24 @@ def test_budget_question_intent(budget_env, monkeypatch):
     result = route_intent("budget_question", {}, "any bills left?")
     assert result["kind"] == "text"
     assert "Every fixed bill for this period is paid." in result["text"]
+
+
+def test_profile_roundtrip_and_validation(budget_env, client, auth_headers):
+    wallet, _ = _seed(budget_env)
+    empty = client.get("/api/budget/profile", headers=auth_headers).get_json()["data"]
+    assert empty["monthlyIncome"] is None and empty["debts"] == [] and empty["investments"] == []
+
+    body = {"monthlyIncome": 12_000_000, "emergencyFundTarget": 36_000_000, "emergencyFundWalletId": wallet["id"],
+            "riskTolerance": "medium", "debts": [{"name": " Card ", "balance": 2_000_000, "ratePct": 21.5}],
+            "investments": [{"type": "rdpu", "amount": 5_000_000}], "notes": "Saving for a house"}
+    saved = client.patch("/api/budget/profile", headers=auth_headers, json=body).get_json()["data"]
+    assert saved["debts"] == [{"name": "Card", "balance": 2_000_000, "ratePct": 21.5, "minPayment": 0}]
+    assert saved["riskTolerance"] == "medium" and saved["updatedAt"]
+
+    # PATCH keeps what it isn't given
+    saved = client.patch("/api/budget/profile", headers=auth_headers, json={"riskTolerance": "high"}).get_json()["data"]
+    assert saved["monthlyIncome"] == 12_000_000 and saved["riskTolerance"] == "high"
+
+    for bad in ({"monthlyIncome": -1}, {"riskTolerance": "yolo"}, {"emergencyFundWalletId": 999},
+                {"debts": [{"balance": 5}]}, {"investments": [{"type": "nft", "amount": 1}]}):
+        assert client.patch("/api/budget/profile", headers=auth_headers, json=bad).status_code == 400, bad

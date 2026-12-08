@@ -8,12 +8,15 @@ never a push failure (otherwise a broken push token would re-fire the same
 alert every tick, forever)."""
 import calendar
 import datetime
+import logging
 
 from config import now_jkt
 from database import state_get
 from db import integrity_errors
 from features.budget import repo
 from features.budget.ai.facts import category_spikes, fmt_rp
+
+logger = logging.getLogger(__name__)
 
 
 def _days_until_due_day(today: datetime.date, due_day: int) -> int:
@@ -35,7 +38,7 @@ _fmt = fmt_rp
 
 
 def evaluate_alerts(*, now: datetime.datetime, prefs: dict, view: dict, period: dict,
-                    bills_due: list, category_status: list) -> list:
+                    bills_due: list, category_status: list, checkin: bool = False) -> list:
     """Decides what SHOULD fire right now. Returns a list of
     {kind, ref_key, title, body} — ref_key is the dedupe key
     (UNIQUE(kind, ref_key) on budget_alert_log)."""
@@ -43,7 +46,9 @@ def evaluate_alerts(*, now: datetime.datetime, prefs: dict, view: dict, period: 
     today_str = today.isoformat()
     alerts = []
 
-    if prefs["daily_checkin_enabled"] and now.strftime("%H:%M") >= prefs["daily_checkin_time"]:
+    # Only the 23:59 job asks for it (run_daily_checkin), right after a
+    # Wallet sync; daily_checkin_time is no longer read.
+    if checkin and prefs["daily_checkin_enabled"]:
         alerts.append({
             "kind": "daily_checkin",
             "ref_key": today_str,
@@ -114,7 +119,7 @@ def _period_progress(period: dict, today: datetime.date) -> tuple:
     return (through - start).days + 1, max((end - start).days, 1)
 
 
-def run_budget_alerts(now=None) -> list:
+def run_budget_alerts(now=None, checkin: bool = False) -> list:
     """Orchestration: gather live data, evaluate, dedupe, deliver
     (best-effort push), log. Returns the alerts that were newly logged
     this run (already-seen ref_keys are silently skipped, not returned)."""
@@ -140,7 +145,7 @@ def run_budget_alerts(now=None) -> list:
     ]
 
     candidates = evaluate_alerts(now=now, prefs=prefs, view=view, period=period,
-                                 bills_due=bills_due, category_status=category_status)
+                                 bills_due=bills_due, category_status=category_status, checkin=checkin)
     if prefs["anomaly_enabled"]:
         elapsed_days, total_days = _period_progress(period, now.date())
         spend = [{"categoryId": r["category_id"], "name": r["name"] or "Uncategorized", "spend": r["spend"]}
@@ -159,3 +164,25 @@ def run_budget_alerts(now=None) -> list:
             repo.mark_alert_delivered(alert["kind"], alert["ref_key"])
         fired.append(alert)
     return fired
+
+
+# Rounds of the bounded records pull, like the mobile Sync button's loop;
+# a normal day is one round, a long backlog stops here and resumes next run.
+_CHECKIN_SYNC_ROUNDS = 6
+_CHECKIN_SYNC_SECONDS = 20
+
+
+def run_daily_checkin(now=None) -> list:
+    """23:59 WIB: pull today's Wallet records so the check-in counts them,
+    then run the alerts with the check-in included. A failed or
+    unconfigured sync still sends the check-in on the data already here."""
+    from features.budget.wallet import sync as wallet_sync
+
+    now = now or now_jkt()  # taken before the sync, so a slow pull can't roll the date over
+    try:
+        for _ in range(_CHECKIN_SYNC_ROUNDS):
+            if not wallet_sync.pull_all(apply=True, max_seconds=_CHECKIN_SYNC_SECONDS)["records"].get("hasMore"):
+                break
+    except Exception as e:
+        logger.warning(f"daily check-in: Wallet sync failed, checking in on current data: {e}")
+    return run_budget_alerts(now=now, checkin=True)

@@ -12,7 +12,7 @@ from features.budget.ai import qa as ai_qa, summary as ai_summary
 from features.budget.errors import BudgetError
 from features.budget.serializers import (
     camel_alert, camel_alert_prefs, camel_bill, camel_budget_breakdown, camel_category, camel_goal,
-    camel_seed_result, camel_transaction, camel_wallet,
+    camel_profile, camel_seed_result, camel_transaction, camel_wallet,
 )
 from features.budget.wallet import sync as wallet_sync
 
@@ -543,6 +543,16 @@ def alert_prefs_edit():
         if camel in body:
             fields[snake] = body[camel]
     return ok(camel_alert_prefs(repo.update_alert_prefs(**fields)))
+
+
+@budget_bp.route("/profile", methods=["GET"])
+def profile_get():
+    return ok(camel_profile(repo.get_profile()))
+
+
+@budget_bp.route("/profile", methods=["PATCH"])
+def profile_edit():
+    return ok(camel_profile(service.update_profile(request.get_json(silent=True) or {})))
 
 
 # ================================================================

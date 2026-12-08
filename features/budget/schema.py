@@ -385,10 +385,30 @@ def _migration_9():
     ]
 
 
+def _migration_10():
+    """Financial profile for the AI advisor (singleton row, like alert
+    prefs). debts/investments are JSON lists, validated in service.py."""
+    return [
+        """
+        CREATE TABLE IF NOT EXISTS budget_profile (
+            id                       INTEGER PRIMARY KEY CHECK (id = 1),
+            monthly_income           BIGINT,
+            emergency_fund_target    BIGINT,
+            emergency_fund_wallet_id INTEGER,
+            risk_tolerance           TEXT,
+            debts                    TEXT NOT NULL DEFAULT '[]',
+            investments              TEXT NOT NULL DEFAULT '[]',
+            notes                    TEXT,
+            updated_at               TEXT NOT NULL
+        )
+        """
+    ]
+
+
 # MIGRATIONS[i] upgrades schema version i -> i+1.
 MIGRATIONS = [
     _migration_0(), _migration_1(), _migration_2(), _migration_3(), _migration_4(), _migration_5(),
-    _migration_6(), _migration_7(), _migration_8(), _migration_9(),
+    _migration_6(), _migration_7(), _migration_8(), _migration_9(), _migration_10(),
 ]
 BUDGET_SCHEMA_VERSION = len(MIGRATIONS)
 
