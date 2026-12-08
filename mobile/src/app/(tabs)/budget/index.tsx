@@ -32,7 +32,7 @@ import { ViewSwitcher } from "@/features/budget/components/ViewSwitcher";
 import type { Bill, BudgetBreakdown, BudgetReview, BudgetVariableItem, Category, Transaction, Wallet } from "@/features/budget/types";
 import { useResource } from "@/hooks/useResource";
 import { PressableScale } from "@/theme/motion";
-import { HStack, Stack, Text } from "@/theme/primitives";
+import { Box, HStack, Stack, Text } from "@/theme/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
 import { formatRupiah } from "@/utils/currency";
 import { wibDayKey, wibParts } from "@/utils/date";
@@ -384,25 +384,22 @@ function WalletStrip({ wallets }: { wallets: Wallet[] }) {
           {formatRupiah(total)}
         </Text>
       </HStack>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ marginHorizontal: -theme.spacing[4] }}
-        contentContainerStyle={{ paddingHorizontal: theme.spacing[4], gap: theme.spacing[2] }}
-      >
+      <HStack gap={2} wrap>
         {wallets.map((w) => (
-          <Card key={w.id} padding={3} style={{ minWidth: 132 }}>
-            <Stack gap={1}>
-              <Text variant="caption" tone="muted" numberOfLines={1}>
-                {w.name}
-              </Text>
-              <Text variant="bodyStrong" numeric style={{ color: w.balance < 0 ? theme.status.short : theme.colors.text }}>
-                {formatRupiah(w.balance)}
-              </Text>
-            </Stack>
-          </Card>
+          <Box key={w.id} flex={1} style={{ minWidth: 140 }}>
+            <Card padding={3}>
+              <Stack gap={1}>
+                <Text variant="caption" tone="muted" numberOfLines={1}>
+                  {w.name}
+                </Text>
+                <Text variant="bodyStrong" numeric style={{ color: w.balance < 0 ? theme.status.short : theme.colors.text }}>
+                  {formatRupiah(w.balance)}
+                </Text>
+              </Stack>
+            </Card>
+          </Box>
         ))}
-      </ScrollView>
+      </HStack>
     </Stack>
   );
 }
