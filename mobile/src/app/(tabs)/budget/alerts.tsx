@@ -134,6 +134,7 @@ function alertIconFor(kind: AlertKind): { IconComponent: Icon; tone: IconBadgeTo
     case "period_rollover":
       return { IconComponent: ArrowsLeftRight, tone: "accent" };
     case "weekly_digest":
+    case "period_review":
       return { IconComponent: Sparkle, tone: "accent" };
     case "daily_checkin":
     default:

@@ -374,7 +374,8 @@ export type AlertKind =
   | "low_daily_budget"
   | "period_rollover"
   | "category_spike"
-  | "weekly_digest";
+  | "weekly_digest"
+  | "period_review";
 
 export interface Alert {
   id: number;
@@ -535,4 +536,27 @@ export interface AdviceItem {
   decidedAt: string | null;
   outcome: string | null;
   progress: AdviceProgress | null;
+}
+
+// /api/budget/reviews — end-of-period review (features/budget/review.py).
+export interface BudgetReview {
+  id: number;
+  periodId: number;
+  createdAt: string;
+  appliedAt: string | null;
+  summary: string[];
+  period: { id: number; startDate: string; endDate: string };
+  income: number;
+  incomeSource: "recorded" | "profile" | null;
+  spend: number;
+  everyday: number;
+  metrics: { key: string; label: string; value: number; display: string; tone: "good" | "watch" | "bad" | "info" }[];
+  movers: { name: string; spend: number; usual: number; diff: number }[];
+  adviceResults: Partial<Record<"done" | "missed" | "dismissed" | "expired" | "open" | "accepted", number>>;
+  proposal: {
+    items: { categoryId: number; name: string; current: number; proposed: number; average: number; periods: number }[];
+    billsTotal: number;
+    totalCurrent: number;
+    totalProposed: number;
+  };
 }

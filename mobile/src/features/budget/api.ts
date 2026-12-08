@@ -9,6 +9,7 @@ import type {
   Bill,
   BudgetBreakdown,
   BudgetHistory,
+  BudgetReview,
   BudgetInsights,
   Category,
   CategoryPatterns,
@@ -379,4 +380,18 @@ export function generateAdvice() {
 
 export function actOnAdvice(id: number, action: "accept" | "dismiss" | "done") {
   return apiClient.post<{ item: AdviceItem }>(`/api/budget/advice/${id}/${action}`).then((r) => r.item);
+}
+
+export function getLatestReview() {
+  return apiClient.get<{ review: BudgetReview | null }>("/api/budget/reviews/latest").then((r) => r.review);
+}
+
+export function generateReview() {
+  return apiClient.post<{ review: BudgetReview | null }>("/api/budget/reviews/generate", undefined, {
+    timeoutMs: LONG_REQUEST_TIMEOUT_MS,
+  }).then((r) => r.review);
+}
+
+export function applyReview(id: number) {
+  return apiClient.post<{ review: BudgetReview }>(`/api/budget/reviews/${id}/apply`).then((r) => r.review);
 }
