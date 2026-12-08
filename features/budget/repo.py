@@ -1911,3 +1911,12 @@ def save_chat(chat):
     )
     conn.commit()
     conn.close()
+
+
+def delete_chat(chat_id):
+    """True when a conversation was deleted."""
+    conn = db_conn()
+    deleted = conn.execute("DELETE FROM budget_chats WHERE id = ?", (chat_id,)).rowcount
+    conn.commit()
+    conn.close()
+    return deleted > 0

@@ -9,7 +9,7 @@ from config import now_jkt
 from db import db_conn
 from features.budget import repo, service
 from features.budget.ai import qa as ai_qa, summary as ai_summary
-from features.budget.errors import BudgetError
+from features.budget.errors import BudgetError, BudgetNotFound
 from features.budget.serializers import (
     camel_alert, camel_alert_prefs, camel_bill, camel_budget_breakdown, camel_category, camel_goal,
     camel_advice, camel_profile, camel_review, camel_seed_result, camel_transaction, camel_wallet,
@@ -569,6 +569,14 @@ def advice_act(advice_id, action):
     from features.budget import advice
     item = service.act_on_advice(advice_id, action)
     return ok({"item": camel_advice(item, advice.progress(item) if item["status"] == "accepted" else None)})
+
+
+@budget_bp.route("/chats/<int:chat_id>", methods=["DELETE"])
+def chat_delete(chat_id):
+    """Clears an Ask conversation: its turns and the figures remembered from it."""
+    if not repo.delete_chat(chat_id):
+        raise BudgetNotFound(f"No conversation with id {chat_id}.")
+    return ok({"id": chat_id, "deleted": True})
 
 
 @budget_bp.route("/reviews/latest", methods=["GET"])

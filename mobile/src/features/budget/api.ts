@@ -400,3 +400,8 @@ export function generateReview() {
 export function applyReview(id: number) {
   return apiClient.post<{ review: BudgetReview }>(`/api/budget/reviews/${id}/apply`).then((r) => r.review);
 }
+
+/** Deletes an Ask conversation on the server (its turns and remembered figures). */
+export function deleteChat(chatId: number) {
+  return apiClient.delete<{ id: number; deleted: boolean }>(`/api/budget/chats/${chatId}`);
+}

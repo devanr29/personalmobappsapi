@@ -276,3 +276,7 @@ def test_ask_keeps_a_conversation_only_when_asked(budget_env, client, auth_heade
     assert [m["text"] for m in chat["messages"][::2]] == ["overview", "and bills?"]
     assert chat["session_id"] is None  # the fixed menu answered: nothing to resume
     assert client.post("/api/budget/ask", headers=auth_headers, json={"question": "x", "chatId": "1"}).status_code == 400
+
+    assert client.delete(f"/api/budget/chats/{first['chatId']}", headers=auth_headers).get_json()["data"]["deleted"]
+    assert budget_env["repo"].get_chat(first["chatId"]) is None
+    assert client.delete(f"/api/budget/chats/{first['chatId']}", headers=auth_headers).status_code == 404

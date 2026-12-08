@@ -1,7 +1,8 @@
 import { useRouter } from "expo-router";
-import { CaretLeft, ChartLineUp, Coins, PiggyBank, Scissors, Sparkle } from "phosphor-react-native";
+import * as Haptics from "expo-haptics";
+import { CaretLeft, ChartLineUp, Coins, PiggyBank, Scissors, Sparkle, Trash } from "phosphor-react-native";
 import { useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
@@ -10,7 +11,7 @@ import { GlassSurface } from "@/components/GlassSurface";
 import { ChatBubble } from "@/components/chat/ChatBubble";
 import { Composer } from "@/components/chat/Composer";
 import { TypingIndicator } from "@/components/chat/TypingIndicator";
-import { askBudget } from "@/features/budget/api";
+import { askBudget, deleteChat } from "@/features/budget/api";
 import { AnimatedListItem, PressableScale } from "@/theme/motion";
 import { HStack, Stack, Text } from "@/theme/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -54,9 +55,22 @@ export default function BudgetAskScreen() {
     setMessages((prev) => [...prev, { id: id(), role: "assistant", kind: "text", text: reply, data: null }]);
   };
 
-  const newChat = () => {
-    setMessages([]);
-    setChatId(null);
+  const clearChat = () => {
+    Alert.alert("Clear this conversation?", "It's deleted from the server too, so the advisor forgets it.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Clear",
+        style: "destructive",
+        onPress: () => {
+          // A failed delete leaves an orphan row only; the screen still starts fresh.
+          if (chatId) deleteChat(chatId).catch(() => {});
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+          setMessages([]);
+          setChatId(null);
+          setDraft("");
+        },
+      },
+    ]);
   };
 
   return (
@@ -74,10 +88,13 @@ export default function BudgetAskScreen() {
               </Text>
             </Stack>
             {messages.length > 0 ? (
-              <PressableScale onPress={newChat} disabled={typing} accessibilityRole="button" accessibilityLabel="Start a new conversation" hitSlop={8}>
-                <Text variant="meta" tone="accent" style={{ fontFamily: theme.fontFamily.medium }}>
-                  New chat
-                </Text>
+              <PressableScale onPress={clearChat} disabled={typing} accessibilityRole="button" accessibilityLabel="Clear conversation" hitSlop={8}>
+                <HStack align="center" gap={1}>
+                  <Trash size={16} color={theme.status.short} />
+                  <Text variant="meta" tone="negative" style={{ fontFamily: theme.fontFamily.medium }}>
+                    Clear
+                  </Text>
+                </HStack>
               </PressableScale>
             ) : null}
           </HStack>
