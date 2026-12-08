@@ -11,6 +11,7 @@ import type {
   BudgetInsights,
   Category,
   CategoryPatterns,
+  FinancialProfile,
   Goal,
   GoalKind,
   SetupInput,
@@ -355,4 +356,12 @@ export async function pullWalletSync(): Promise<{ pull: WalletPullSummary; summa
   // paging in — surfaced truthfully so the caller can prompt another Sync.
   last!.pull.records = { ...records, hasMore };
   return last!;
+}
+
+export function getProfile() {
+  return apiClient.get<FinancialProfile>("/api/budget/profile");
+}
+
+export function updateProfile(input: Partial<Omit<FinancialProfile, "updatedAt">>) {
+  return apiClient.patch<FinancialProfile>("/api/budget/profile", input);
 }

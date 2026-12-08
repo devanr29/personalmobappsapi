@@ -1,5 +1,5 @@
 import { useRouter, type Href } from "expo-router";
-import { ArrowsClockwise, Bell, CaretRight, Gear, Target, type Icon } from "phosphor-react-native";
+import { ArrowsClockwise, Bell, CaretRight, Gear, Target, UserCircle, type Icon } from "phosphor-react-native";
 import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -10,6 +10,7 @@ import { HStack, Stack, Text } from "@/theme/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
 
 const ROWS: { href: Href; label: string; hint: string; IconComponent: Icon }[] = [
+  { href: "/budget/profile", label: "Financial profile", hint: "Income, emergency fund, debts, investments", IconComponent: UserCircle },
   { href: "/budget/sync", label: "Wallet sync", hint: "Status, preview and manual pull", IconComponent: ArrowsClockwise },
   { href: "/budget/alerts", label: "Alerts", hint: "Daily check-in, over-budget, weekly digest", IconComponent: Bell },
   { href: "/budget/goals", label: "Goals", hint: "Savings goals and contributions", IconComponent: Target },

@@ -475,3 +475,19 @@ export interface WalletSyncCompare {
   walletBudgets: { id: string; name: string; spending: unknown }[];
   note: string;
 }
+
+// GET/PATCH /api/budget/profile — what the AI advisor knows beyond the ledger.
+export type RiskTolerance = "low" | "medium" | "high";
+export type InvestmentType =
+  | "deposito" | "rdpu" | "sbn" | "bond_fund" | "index_fund" | "stocks" | "gold" | "crypto" | "other";
+
+export interface FinancialProfile {
+  monthlyIncome: number | null;
+  emergencyFundTarget: number | null;
+  emergencyFundWalletId: number | null;
+  riskTolerance: RiskTolerance | null;
+  debts: { name: string; balance: number; ratePct: number; minPayment: number }[];
+  investments: { type: InvestmentType; amount: number }[];
+  notes: string | null;
+  updatedAt: string | null;
+}

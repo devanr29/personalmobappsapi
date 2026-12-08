@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { useRouter } from "expo-router";
 import { Plus, Trash, WarningCircle } from "phosphor-react-native";
-import { ActivityIndicator, ScrollView, TextInput } from "react-native";
+import { ActivityIndicator, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Card } from "@/components/Card";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useBudgetRevision } from "@/features/budget/BudgetProvider";
 import { runSetup } from "@/features/budget/api";
+import { FieldInput } from "@/features/budget/components/FieldInput";
 import { parseIdr } from "@/features/budget/utils/parseIdr";
 import { ApiError } from "@/api/client";
 import { PressableScale } from "@/theme/motion";
@@ -287,28 +288,6 @@ function RowCard({ children, onRemove }: { children: React.ReactNode; onRemove?:
         ) : null}
       </Stack>
     </Card>
-  );
-}
-
-function FieldInput(props: {
-  value: string;
-  onChangeText: (t: string) => void;
-  placeholder: string;
-  keyboardType?: "default" | "number-pad" | "numbers-and-punctuation";
-}) {
-  const theme = useTheme();
-  return (
-    <Box p={3} radius="md" bg={theme.colors.bg} style={{ borderWidth: 1, borderColor: theme.colors.divider }}>
-      <TextInput
-        value={props.value}
-        onChangeText={props.onChangeText}
-        placeholder={props.placeholder}
-        placeholderTextColor={theme.colors.neutral[500]}
-        keyboardType={props.keyboardType ?? "default"}
-        style={{ ...theme.type.body, color: theme.colors.text }}
-        accessibilityLabel={props.placeholder}
-      />
-    </Box>
   );
 }
 
