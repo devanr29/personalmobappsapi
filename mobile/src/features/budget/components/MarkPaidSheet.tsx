@@ -132,7 +132,7 @@ function OptionRow({
   const theme = useTheme();
   return (
     <PressableScale onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title}>
-      <Box p={3} radius="md" bg={theme.colors.bg} style={{ borderWidth: 1, borderColor: theme.colors.divider }}>
+      <Box px={4} py={3} radius="md" bg={theme.colors.surfaceMuted}>
         <HStack align="center" gap={3}>
           {pending ? (
             <ActivityIndicator size="small" color={theme.colors.accent} />

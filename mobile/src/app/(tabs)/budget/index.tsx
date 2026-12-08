@@ -5,6 +5,9 @@ import { Platform, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AskBar } from "@/components/AskBar";
+import { Button } from "@/components/Button";
+import { ChipGroup } from "@/components/Chip";
+import { IconButton } from "@/components/IconButton";
 import { Card } from "@/components/Card";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
 import { FAB } from "@/components/FAB";
@@ -28,7 +31,6 @@ import { TodayHero } from "@/features/budget/components/TodayHero";
 import { TransactionRow } from "@/features/budget/components/TransactionRow";
 import { TransactionSheet } from "@/features/budget/components/TransactionSheet";
 import { VariableCategoryCard } from "@/features/budget/components/VariableCategoryCard";
-import { ViewSwitcher } from "@/features/budget/components/ViewSwitcher";
 import type { Bill, BudgetBreakdown, BudgetReview, BudgetVariableItem, Category, Transaction, Wallet } from "@/features/budget/types";
 import { useResource } from "@/hooks/useResource";
 import { PressableScale } from "@/theme/motion";
@@ -172,10 +174,18 @@ export default function BudgetOverviewScreen() {
         error={error}
         refetch={refetch}
         skeleton={
-          <Stack p={4} gap={4}>
-            <Skeleton height={150} radius={theme.radius.md} />
-            <Skeleton height={80} radius={theme.radius.md} />
-            <Skeleton height={140} radius={theme.radius.md} />
+          <Stack gap={5}>
+            <HStack justify="space-between" align="center">
+              <Skeleton height={38} width={140} radius={theme.radius.sm} />
+              <Skeleton height={40} width={120} radius={theme.radius.pill} />
+            </HStack>
+            <Skeleton height={44} radius={theme.radius.pill} />
+            <Skeleton height={168} radius={theme.radius.lg} />
+            <HStack gap={3}>
+              <Skeleton height={92} width={148} radius={theme.radius.lg} />
+              <Skeleton height={92} width={148} radius={theme.radius.lg} />
+            </HStack>
+            <Skeleton height={220} radius={theme.radius.lg} />
           </Stack>
         }
       >
@@ -186,32 +196,32 @@ export default function BudgetOverviewScreen() {
           const categoryById = new Map(categories.map((c) => [c.id, c]));
           const stillOwedBillIds = new Set((breakdown?.stillOwed ?? []).map((e) => e.billId).filter((id): id is number => id != null));
           return (
-          <ScrollView contentContainerStyle={{ padding: theme.spacing[4], paddingTop: theme.spacing[5], gap: theme.spacing[4] }}>
+          <ScrollView contentContainerStyle={{ padding: theme.spacing[5], paddingTop: theme.spacing[4], paddingBottom: theme.spacing[12] + theme.spacing[8], gap: theme.spacing[5] }}>
             <HStack align="center" justify="space-between" gap={2}>
-              <Text variant="title">Budget</Text>
-              <HStack align="center" gap={3}>
+              <Text variant="display" accessibilityRole="header">Budget</Text>
+              <HStack align="center" gap={2}>
                 <SyncPill onSynced={handleSaved} />
-                <PressableScale
-                  onPress={() => router.push("/budget/settings")}
-                  accessibilityRole="button"
-                  accessibilityLabel={unreadAlerts > 0 ? `Budget settings, ${unreadAlerts} unread alerts` : "Budget settings"}
-                >
-                  <View>
-                    <GearSix size={22} color={theme.colors.text} />
-                    {unreadAlerts > 0 ? (
-                      <View
-                        style={{
-                          position: "absolute", top: -2, right: -2, width: 8, height: 8,
-                          borderRadius: theme.radius.full, backgroundColor: theme.status.short,
-                        }}
-                      />
-                    ) : null}
-                  </View>
-                </PressableScale>
+                <View>
+                  <IconButton
+                    IconComponent={GearSix}
+                    onPress={() => router.push("/budget/settings")}
+                    accessibilityLabel={unreadAlerts > 0 ? `Budget settings, ${unreadAlerts} unread alerts` : "Budget settings"}
+                  />
+                  {unreadAlerts > 0 ? (
+                    <View
+                      pointerEvents="none"
+                      style={{
+                        position: "absolute", top: 8, right: 9, width: 9, height: 9,
+                        borderRadius: theme.radius.full, backgroundColor: theme.status.short,
+                        borderWidth: 1.5, borderColor: theme.colors.bg,
+                      }}
+                    />
+                  ) : null}
+                </View>
               </HStack>
             </HStack>
 
-            {summary ? <ViewSwitcher options={VIEWS} value={view} onChange={showView} /> : null}
+            {summary ? <ChipGroup layout="fill" options={VIEWS} value={view} onChange={showView} accessibilityLabel="Budget views" /> : null}
 
             {!summary ? (
               <Card>
@@ -220,15 +230,7 @@ export default function BudgetOverviewScreen() {
                   <Text variant="label" tone="muted">
                     Wallets and categories haven&rsquo;t been configured yet.
                   </Text>
-                  <PressableScale
-                    onPress={() => router.push("/budget/setup")}
-                    accessibilityRole="button"
-                    accessibilityLabel="Set up budget"
-                  >
-                    <Text variant="meta" tone="accent" style={{ fontFamily: theme.fontFamily.medium }}>
-                      Set up budget →
-                    </Text>
-                  </PressableScale>
+                  <Button title="Set up budget" trailingArrow onPress={() => router.push("/budget/setup")} style={{ marginTop: theme.spacing[2] }} />
                 </Stack>
               </Card>
             ) : (
@@ -300,7 +302,7 @@ export default function BudgetOverviewScreen() {
                     </CollapsibleSection>
                 </ViewPane>
                 <ViewPane visible={view === "advisor"} mounted={visited.advisor}>
-                    <AskBar label="Ask your advisor anything…" onPress={() => router.push("/budget/ask")} />
+                    <AskBar label="Ask your advisor" onPress={() => router.push("/budget/ask")} />
                     <AdvisorPanel revision={revision} />
                     <AdviceSection revision={revision} />
                     <ReviewCard revision={revision} onApplied={handleSaved} />
@@ -370,29 +372,29 @@ function variableSummary(breakdown: BudgetBreakdown | null): string {
 function ViewPane({ visible, mounted, children }: { visible: boolean; mounted: boolean; children: ReactNode }) {
   const theme = useTheme();
   if (!mounted) return null;
-  return <View style={{ display: visible ? "flex" : "none", gap: theme.spacing[4] }}>{children}</View>;
+  return <View style={{ display: visible ? "flex" : "none", gap: theme.spacing[6] }}>{children}</View>;
 }
 
 function WalletStrip({ wallets }: { wallets: Wallet[] }) {
   const theme = useTheme();
   const total = wallets.reduce((sum, w) => sum + w.balance, 0);
   return (
-    <Stack gap={2}>
+    <Stack gap={4}>
       <HStack align="baseline" justify="space-between">
-        <Text variant="heading">Wallets</Text>
+        <Text variant="title">Wallets</Text>
         <Text variant="label" tone="muted" numeric>
           {formatRupiah(total)}
         </Text>
       </HStack>
-      <HStack gap={2} wrap>
-        {wallets.map((w) => (
+      <HStack gap={3} wrap>
+        {wallets.map((w, i) => (
           <Box key={w.id} flex={1} style={{ minWidth: 140 }}>
-            <Card padding={3}>
+            <Card variant={i % 2 === 0 ? "tint" : "lavender"}>
               <Stack gap={1}>
-                <Text variant="caption" tone="muted" numberOfLines={1}>
+                <Text variant="label" tone="muted" numberOfLines={1}>
                   {w.name}
                 </Text>
-                <Text variant="bodyStrong" numeric style={{ color: w.balance < 0 ? theme.status.short : theme.colors.text }}>
+                <Text variant="heading" numeric style={{ color: w.balance < 0 ? theme.status.short : theme.colors.text }}>
                   {formatRupiah(w.balance)}
                 </Text>
               </Stack>
@@ -412,10 +414,9 @@ function ProposalBanner({ count, onPress }: { count: number; onPress: () => void
       <HStack
         align="center"
         gap={3}
-        p={3}
-        radius="md"
-        bg={theme.colors.accentRamp[900]}
-        style={{ borderWidth: 1, borderColor: theme.colors.accentRamp[700] }}
+        p={4}
+        radius="lg"
+        bg={theme.colors.tileTint}
       >
         <Sparkle size={18} weight="fill" color={theme.colors.accent} />
         <Stack flex={1} gap={0.5}>
@@ -486,13 +487,9 @@ function TodayTransactions({ items, onSeeAll }: { items: Transaction[]; onSeeAll
   const theme = useTheme();
   return (
     <Card padding={0}>
-      <HStack align="center" justify="space-between" px={4} pt={3} pb={1}>
-        <Text variant="heading">Today&rsquo;s spending</Text>
-        <PressableScale onPress={onSeeAll} accessibilityRole="button" accessibilityLabel="See all transactions">
-          <Text variant="meta" tone="accent">
-            See all →
-          </Text>
-        </PressableScale>
+      <HStack align="center" justify="space-between" px={4} pt={4} pb={1}>
+        <Text variant="cardTitle">Logged today</Text>
+        <Button variant="ghost" title="See all" accessibilityLabel="See all transactions" onPress={onSeeAll} />
       </HStack>
       {items.length === 0 ? (
         <Text variant="label" tone="muted" style={{ paddingHorizontal: theme.spacing[4], paddingBottom: theme.spacing[3] }}>

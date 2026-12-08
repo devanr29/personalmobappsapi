@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, TextInput } from "react-native";
+import { Pressable, ScrollView, TextInput } from "react-native";
 import { Trash } from "phosphor-react-native";
 
 import { BottomSheet } from "@/components/BottomSheet";
@@ -10,6 +10,7 @@ import { createBill, createCategory, deleteBill, deleteCategory, updateBill, upd
 import type { Bill, Category } from "../types";
 import { parseIdr } from "../utils/parseIdr";
 import { AmountField } from "./AmountField";
+import { Button } from "@/components/Button";
 
 export type BudgetItemSheetProps = {
   visible: boolean;
@@ -137,7 +138,7 @@ export function BudgetItemSheet({ visible, onClose, onSaved, itemKind, editing }
             <Text variant="caption" tone="muted">
               Name
             </Text>
-            <Box p={3} radius="md" bg={theme.colors.bg} style={{ borderWidth: 1, borderColor: theme.colors.divider }}>
+            <Box px={4} py={3} radius="md" bg={theme.colors.surfaceMuted}>
               <TextInput
                 value={name}
                 onChangeText={setName}
@@ -162,7 +163,7 @@ export function BudgetItemSheet({ visible, onClose, onSaved, itemKind, editing }
               <Text variant="caption" tone="muted">
                 Due day (optional)
               </Text>
-              <Box p={3} radius="md" bg={theme.colors.bg} style={{ borderWidth: 1, borderColor: theme.colors.divider }}>
+              <Box px={4} py={3} radius="md" bg={theme.colors.surfaceMuted}>
                 <TextInput
                   value={dueDayText}
                   onChangeText={setDueDayText}
@@ -204,22 +205,7 @@ export function BudgetItemSheet({ visible, onClose, onSaved, itemKind, editing }
                   </Text>
                 </Box>
               </Pressable>
-              <Pressable onPress={handleSave} disabled={!canSave} accessibilityRole="button" accessibilityLabel="Save">
-                <HStack
-                  align="center"
-                  gap={1.5}
-                  py={2}
-                  px={4}
-                  radius="pill"
-                  bg={theme.colors.accent}
-                  style={{ opacity: canSave ? 1 : 0.5 }}
-                >
-                  {submitting ? <ActivityIndicator size="small" color={theme.colors.bg} /> : null}
-                  <Text variant="label" style={{ color: theme.colors.bg }}>
-                    Save
-                  </Text>
-                </HStack>
-              </Pressable>
+              <Button title="Save" size="sm" onPress={handleSave} disabled={!canSave} loading={submitting} />
             </HStack>
           </HStack>
         </Stack>

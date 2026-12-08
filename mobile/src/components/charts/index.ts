@@ -15,3 +15,5 @@ export type { DualLineProps } from "./DualLine";
 export { ColumnChart } from "./ColumnChart";
 export type { ColumnChartProps, ColumnDatum } from "./ColumnChart";
 export { mark, clamp01, columnScale, labelStrideFor } from "./geometry";
+export { Gauge } from "./Gauge";
+export type { GaugeProps } from "./Gauge";

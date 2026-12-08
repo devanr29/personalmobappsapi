@@ -14,6 +14,7 @@ import { Box, HStack, Stack, Text, type Tone } from "@/theme/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
 import { formatRupiah } from "@/utils/currency";
 import { formatShortDate } from "@/utils/date";
+import { Button } from "@/components/Button";
 
 const TONE: Record<BudgetReview["metrics"][number]["tone"], Tone> = {
   good: "positive", watch: "tight", bad: "negative", info: "primary",
@@ -177,14 +178,7 @@ export function ReviewCard({ revision, onApplied }: { revision: number; onApplie
                 </HStack>
               </Animated.View>
             ) : (
-              <PressableScale onPress={apply} disabled={busy !== null} accessibilityRole="button" accessibilityLabel="Apply proposed budgets">
-                <HStack align="center" justify="center" gap={1.5} py={3} radius="pill" bg={theme.colors.accent}>
-                  {busy === "apply" ? <ActivityIndicator size="small" color={theme.colors.bg} /> : null}
-                  <Text variant="bodyStrong" style={{ color: theme.colors.bg }}>
-                    Apply these budgets
-                  </Text>
-                </HStack>
-              </PressableScale>
+              <Button title="Apply these budgets" onPress={apply} disabled={busy !== null} loading={busy === "apply"} />
             )}
           </Stack>
         ) : (

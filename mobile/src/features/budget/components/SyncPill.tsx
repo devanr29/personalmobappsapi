@@ -90,10 +90,9 @@ export function SyncPill({ onSynced }: { onSynced: () => void }) {
         align="center"
         gap={1.5}
         px={3}
-        py={1.5}
         radius="pill"
-        bg={theme.colors.neutral[900]}
-        style={{ borderWidth: 1, borderColor: stale || failed ? color : "transparent" }}
+        bg={theme.colors.surfaceMuted}
+        style={{ minHeight: 40, borderWidth: 1, borderColor: stale || failed ? color : "transparent" }}
       >
         <Animated.View style={iconStyle}>
           <ArrowClockwise size={14} color={color} weight="bold" />

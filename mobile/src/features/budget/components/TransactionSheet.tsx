@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, TextInput } from "react-native";
+import { Pressable, ScrollView, TextInput } from "react-native";
 
 import { BottomSheet } from "@/components/BottomSheet";
 import { Box, HStack, Stack, Text } from "@/theme/primitives";
@@ -12,6 +12,7 @@ import { ApiError } from "@/api/client";
 import { AmountField } from "./AmountField";
 import { Chip, ChipRow } from "./Chip";
 import type { BudgetSnapshot } from "@/api/types";
+import { Button } from "@/components/Button";
 
 export type TransactionSheetProps = {
   visible: boolean;
@@ -174,7 +175,7 @@ export function TransactionSheet({ visible, onClose, onSaved, editingTransaction
             <Text variant="caption" tone="muted">
               Note
             </Text>
-            <Box p={3} radius="md" bg={theme.colors.bg} style={{ borderWidth: 1, borderColor: theme.colors.divider }}>
+            <Box px={4} py={3} radius="md" bg={theme.colors.surfaceMuted}>
               <TextInput
                 value={note}
                 onChangeText={setNote}
@@ -201,22 +202,7 @@ export function TransactionSheet({ visible, onClose, onSaved, editingTransaction
                 </Text>
               </Box>
             </Pressable>
-            <Pressable onPress={handleSave} disabled={!canSave} accessibilityRole="button" accessibilityLabel="Save">
-              <HStack
-                align="center"
-                gap={1.5}
-                py={2}
-                px={4}
-                radius="pill"
-                bg={theme.colors.accent}
-                style={{ opacity: canSave ? 1 : 0.5 }}
-              >
-                {submitting ? <ActivityIndicator size="small" color={theme.colors.bg} /> : null}
-                <Text variant="label" style={{ color: theme.colors.bg }}>
-                  Save
-                </Text>
-              </HStack>
-            </Pressable>
+            <Button title="Save" size="sm" onPress={handleSave} disabled={!canSave} loading={submitting} />
           </HStack>
         </Stack>
       </ScrollView>

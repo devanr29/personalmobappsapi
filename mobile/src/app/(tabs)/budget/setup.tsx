@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useRouter } from "expo-router";
 import { Plus, Trash, WarningCircle } from "phosphor-react-native";
-import { ActivityIndicator, ScrollView } from "react-native";
+import { ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Card } from "@/components/Card";
@@ -14,6 +14,7 @@ import { ApiError } from "@/api/client";
 import { PressableScale } from "@/theme/motion";
 import { Box, HStack, Stack, Text } from "@/theme/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
+import { Button } from "@/components/Button";
 
 type WalletDraft = { name: string; openingBalanceText: string; isDefault: boolean };
 type CategoryDraft = { name: string; kind: "fixed" | "variable"; monthlyLimitText: string };
@@ -212,22 +213,7 @@ export default function BudgetSetupScreen() {
           </HStack>
         ) : null}
 
-        <PressableScale onPress={handleSave} disabled={!canSave} accessibilityRole="button" accessibilityLabel="Save budget setup">
-          <HStack
-            align="center"
-            justify="center"
-            gap={1.5}
-            py={3}
-            radius="pill"
-            bg={theme.colors.accent}
-            style={{ opacity: canSave ? 1 : 0.5 }}
-          >
-            {submitting ? <ActivityIndicator size="small" color={theme.colors.bg} /> : null}
-            <Text variant="bodyStrong" style={{ color: theme.colors.bg }}>
-              Save
-            </Text>
-          </HStack>
-        </PressableScale>
+        <Button title="Save" onPress={handleSave} disabled={!canSave} loading={submitting} />
       </ScrollView>
     </SafeAreaView>
   );

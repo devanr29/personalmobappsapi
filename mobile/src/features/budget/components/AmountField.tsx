@@ -27,10 +27,10 @@ export function AmountField({ rawText, onChangeRawText, autoFocus, compact }: Am
   return (
     <Stack gap={1.5}>
       <Box
-        p={compact ? 2 : 3}
+        px={compact ? 3 : 4}
+        py={compact ? 2 : 3}
         radius="md"
-        bg={theme.colors.bg}
-        style={{ borderWidth: 1, borderColor: theme.colors.divider }}
+        bg={theme.colors.surfaceMuted}
       >
         <TextInput
           value={rawText}

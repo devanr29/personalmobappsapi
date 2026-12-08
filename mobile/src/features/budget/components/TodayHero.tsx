@@ -1,14 +1,15 @@
-import { CalendarBlank, CheckCircle, Info, Sun, WarningCircle, XCircle, type Icon } from "phosphor-react-native";
-import { View } from "react-native";
+import { CalendarBlank, CheckCircle, Info, WarningCircle, XCircle, type Icon } from "phosphor-react-native";
+import { ScrollView, View } from "react-native";
 
 import type { BudgetSnapshot, BudgetStatusLevel } from "@/api/types";
 import { AnimatedCurrency } from "@/components/AnimatedCurrency";
 import { Card } from "@/components/Card";
-import { Meter, clamp01 } from "@/components/charts";
+import { Gauge, clamp01 } from "@/components/charts";
+import { HeroCard } from "@/components/HeroCard";
 import type { TodayCard } from "@/features/budget/types";
 import { HStack, Stack, Text } from "@/theme/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
-import { formatRupiah } from "@/utils/currency";
+import { formatRupiah, formatRupiahCompact } from "@/utils/currency";
 
 const STATUS_ICON: Record<BudgetStatusLevel, Icon> = {
   comfortable: CheckCircle,
@@ -24,87 +25,112 @@ const STATUS_LABEL: Record<BudgetStatusLevel, string> = {
   short: "Short",
 };
 
-/** The one number checked daily: what's left to spend today, then the
- *  daily budget from tomorrow to payday. Replaces the separate Today and
- *  daily-budget cards, which repeated each other. */
+/** The Today view's top: the number checked daily (blue hero), the period at a
+ *  glance (a sideways row of stat tiles), and today's spend as a gauge. */
 export function TodayHero({ today, summary }: { today: TodayCard | null; summary: BudgetSnapshot }) {
   const theme = useTheme();
-  const StatusIcon = STATUS_ICON[summary.statusLevel];
-  const statusColor = theme.status[summary.statusLevel];
   const isOver = today ? today.remainingToday < 0 : false;
-  const progress = today && today.allowance > 0 ? clamp01(today.spend / today.allowance) : 0;
+
+  const tiles: { label: string; value: string; tone?: "negative" }[] = [
+    { label: "Per day from tomorrow", value: formatRupiahCompact(summary.dailyBudget), tone: summary.dailyBudget < 0 ? "negative" : undefined },
+    { label: "Days to payday", value: String(summary.daysToPayday) },
+    { label: "Free this period", value: formatRupiahCompact(summary.free), tone: summary.free < 0 ? "negative" : undefined },
+    { label: "Still owed", value: formatRupiahCompact(summary.deductions) },
+  ];
+
+  return (
+    <Stack gap={6}>
+      {today ? (
+        <HeroCard
+          label={isOver ? "Over today’s budget" : "Left to spend today"}
+          value={<AnimatedCurrency value={Math.abs(today.remainingToday)} variant="hero" style={{ color: theme.colors.onAccent }} />}
+          sub={`Spent ${formatRupiah(today.spend)} of ${formatRupiah(today.allowance)}`}
+        />
+      ) : (
+        <HeroCard
+          label="Per day until payday"
+          value={<AnimatedCurrency value={summary.dailyBudget} variant="hero" style={{ color: theme.colors.onAccent }} />}
+          sub={`${summary.daysToPayday} days to go`}
+        />
+      )}
+
+      <Stack gap={4}>
+        <Text variant="title">Overview</Text>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          snapToInterval={TILE_WIDTH + theme.spacing[3]}
+          decelerationRate="fast"
+          style={{ marginHorizontal: -theme.spacing[5] }}
+          contentContainerStyle={{ paddingHorizontal: theme.spacing[5], gap: theme.spacing[3] }}
+        >
+          {tiles.map((t) => (
+            <Card key={t.label} variant="tint" style={{ width: TILE_WIDTH }}>
+              <Stack gap={1}>
+                <Text variant="bigNumber" numeric tone={t.tone ?? "primary"} numberOfLines={1} adjustsFontSizeToFit>
+                  {t.value}
+                </Text>
+                <Text variant="label" tone="muted">
+                  {t.label}
+                </Text>
+              </Stack>
+            </Card>
+          ))}
+        </ScrollView>
+      </Stack>
+
+      {today && today.allowance > 0 ? <TodayGauge today={today} status={summary.statusLevel} /> : null}
+    </Stack>
+  );
+}
+
+const TILE_WIDTH = 148;
+
+function TodayGauge({ today, status }: { today: TodayCard; status: BudgetStatusLevel }) {
+  const theme = useTheme();
+  const ratio = today.spend / today.allowance;
+  const over = ratio > 1;
+  const StatusIcon = STATUS_ICON[status];
+  const statusColor = theme.status[status];
 
   return (
     <Card>
-      <Stack gap={3}>
+      <Stack gap={4}>
         <HStack align="center" justify="space-between">
-          <HStack align="center" gap={1.5}>
-            <Sun size={16} color={theme.colors.accent} weight="fill" />
-            <Text variant="label" tone="secondary">
-              Today
-            </Text>
-          </HStack>
+          <Text variant="cardTitle">Today&rsquo;s spending</Text>
           <HStack
             align="center"
             gap={1}
             px={2}
             py={0.5}
             radius="pill"
-            style={{ borderWidth: 1, borderColor: statusColor }}
-            accessibilityLabel={`Budget status: ${STATUS_LABEL[summary.statusLevel]}`}
+            bg={theme.colors.surfaceMuted}
+            accessibilityLabel={`Budget status: ${STATUS_LABEL[status]}`}
           >
             <StatusIcon size={12} weight="fill" color={statusColor} />
-            <Text variant="caption" style={{ color: statusColor }}>
-              {STATUS_LABEL[summary.statusLevel]}
+            <Text variant="caption" tone="secondary">
+              {STATUS_LABEL[status]}
             </Text>
           </HStack>
         </HStack>
-
-        {today ? (
-          <>
-            <Stack gap={0.5}>
-              <HStack align="baseline" gap={1.5} wrap>
-                <AnimatedCurrency value={Math.abs(today.remainingToday)} variant="display" tone={isOver ? "negative" : "primary"} />
-                <Text variant="body" tone="muted">
-                  {isOver ? "over" : "left"}
-                </Text>
-              </HStack>
-              <Text variant="caption" tone="muted" numeric>
-                Spent {formatRupiah(today.spend)} of today&rsquo;s {formatRupiah(today.allowance)}
-              </Text>
-            </Stack>
-            <Meter value={progress} color={isOver ? theme.status.short : theme.colors.accent} />
-          </>
-        ) : null}
-
-        <View style={{ height: 1, backgroundColor: theme.colors.divider }} />
-
-        <HStack align="center" justify="space-between" gap={2}>
-          <Stack gap={0.5}>
-            <Text variant="caption" tone="muted">
-              From tomorrow
+        <View style={{ paddingHorizontal: theme.spacing[6] }}>
+          <Gauge
+            value={clamp01(ratio)}
+            color={over ? theme.status.short : theme.colors.accent}
+            accessibilityLabel={`Spent ${Math.round(ratio * 100)} percent of today's allowance`}
+          >
+            <Text variant="display" numeric>
+              {Math.round(ratio * 100)}%
             </Text>
-            <HStack align="baseline" gap={1}>
-              <AnimatedCurrency value={summary.dailyBudget} variant="heading" tone={summary.dailyBudget < 0 ? "negative" : "primary"} />
-              <Text variant="caption" tone="muted">
-                /day
-              </Text>
-            </HStack>
-          </Stack>
-          <Stack gap={0.5} align="flex-end">
-            <Text variant="caption" tone="muted">
-              Until payday
+            <Text variant="meta" tone="muted">
+              of today&rsquo;s allowance
             </Text>
-            <Text variant="bodyStrong" numeric>
-              {summary.daysToPayday} day{summary.daysToPayday === 1 ? "" : "s"}
-            </Text>
-          </Stack>
-        </HStack>
-
-        {today?.nextBill ? (
-          <HStack align="center" gap={1.5}>
+          </Gauge>
+        </View>
+        {today.nextBill ? (
+          <HStack align="center" gap={1.5} px={3} py={2} radius="pill" bg={theme.colors.surfaceMuted}>
             <CalendarBlank size={14} color={theme.colors.neutral[400]} />
-            <Text variant="caption" tone="faint" style={{ flex: 1 }}>
+            <Text variant="meta" tone="secondary" style={{ flex: 1 }} numberOfLines={1}>
               {today.nextBill.name} ({formatRupiah(today.nextBill.amount)}){" "}
               {today.nextBill.daysUntil === 0 ? "due today" : `due in ${today.nextBill.daysUntil} day${today.nextBill.daysUntil === 1 ? "" : "s"}`}
             </Text>

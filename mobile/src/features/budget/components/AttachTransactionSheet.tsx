@@ -248,7 +248,7 @@ export function AttachTransactionSheet({ visible, onClose, onAttached, target, m
         ) : null}
 
         {question ? (
-          <Box p={3} radius="md" bg={theme.colors.bg} style={{ borderWidth: 1, borderColor: theme.colors.divider }}>
+          <Box px={4} py={3} radius="md" bg={theme.colors.surfaceMuted}>
             {question.step === "change" ? (
               <Stack gap={2}>
                 <Text variant="label">Amount differs</Text>

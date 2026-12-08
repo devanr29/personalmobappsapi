@@ -77,11 +77,11 @@ export function SpendInputRow({ label, submitLabel, wallets, showTransactionTogg
           accessibilityRole="button"
           accessibilityLabel={submitLabel}
         >
-          <Box p={3} radius="pill" bg={theme.colors.accent} style={{ opacity: canSubmit ? 1 : 0.5 }}>
+          <Box p={3} radius="pill" bg={theme.colors.highlight} style={{ opacity: canSubmit ? 1 : 0.5 }}>
             {submitting ? (
-              <ActivityIndicator size="small" color={theme.colors.bg} />
+              <ActivityIndicator size="small" color={theme.colors.onHighlight} />
             ) : (
-              <ArrowRight size={16} color={theme.colors.bg} weight="bold" />
+              <ArrowRight size={16} color={theme.colors.onHighlight} weight="bold" />
             )}
           </Box>
         </Pressable>

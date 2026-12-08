@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { PiggyBank, Plus } from "phosphor-react-native";
-import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from "react-native";
+import { Pressable, ScrollView, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Card } from "@/components/Card";
@@ -21,6 +21,7 @@ import { PressableScale } from "@/theme/motion";
 import { Box, HStack, Stack, Text } from "@/theme/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
 import { formatRupiah } from "@/utils/currency";
+import { Button } from "@/components/Button";
 
 export default function BudgetGoalsScreen() {
   const theme = useTheme();
@@ -109,7 +110,6 @@ function GoalCard({ goal, onContribute }: { goal: Goal; onContribute: () => void
 }
 
 function CreateGoalSheet({ visible, onClose, onSaved }: { visible: boolean; onClose: () => void; onSaved: () => void }) {
-  const theme = useTheme();
   const [name, setName] = useState("");
   const [targetText, setTargetText] = useState("");
   const [monthlyText, setMonthlyText] = useState("");
@@ -166,14 +166,7 @@ function CreateGoalSheet({ visible, onClose, onSaved }: { visible: boolean; onCl
               </Text>
             </Stack>
           </Pressable>
-          <Pressable onPress={handleSave} disabled={!canSave} accessibilityRole="button" accessibilityLabel="Save">
-            <HStack align="center" gap={1.5} py={2} px={4} radius="pill" bg={theme.colors.accent} style={{ opacity: canSave ? 1 : 0.5 }}>
-              {submitting ? <ActivityIndicator size="small" color={theme.colors.bg} /> : null}
-              <Text variant="label" style={{ color: theme.colors.bg }}>
-                Save
-              </Text>
-            </HStack>
-          </Pressable>
+          <Button title="Save" size="sm" onPress={handleSave} disabled={!canSave} loading={submitting} />
         </HStack>
       </Stack>
     </BottomSheet>
@@ -262,14 +255,7 @@ function ContributeSheet({ goal, onClose, onSaved }: { goal: Goal | null; onClos
               </Text>
             </Stack>
           </Pressable>
-          <Pressable onPress={handleSave} disabled={!canSave} accessibilityRole="button" accessibilityLabel="Save">
-            <HStack align="center" gap={1.5} py={2} px={4} radius="pill" bg={theme.colors.accent} style={{ opacity: canSave ? 1 : 0.5 }}>
-              {submitting ? <ActivityIndicator size="small" color={theme.colors.bg} /> : null}
-              <Text variant="label" style={{ color: theme.colors.bg }}>
-                Save
-              </Text>
-            </HStack>
-          </Pressable>
+          <Button title="Save" size="sm" onPress={handleSave} disabled={!canSave} loading={submitting} />
         </HStack>
       </Stack>
     </BottomSheet>
