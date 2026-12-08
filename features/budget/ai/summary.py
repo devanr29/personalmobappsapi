@@ -89,7 +89,7 @@ def build_ai_summary(refresh: bool = False):
             except (ValueError, KeyError):
                 pass
 
-    reply = llm.narrate(chosen, _SUMMARY_INSTRUCTION)
+    reply = llm.narrate(chosen, _SUMMARY_INSTRUCTION, feature="budget_summary")
     bullets = llm.split_bullets(reply) if reply else []
     source = "ai"
     if len(bullets) < 2:
@@ -128,7 +128,7 @@ def run_weekly_digest(now=None):
         return None
 
     chosen = facts_mod.week_facts(insights["daily"]) + facts_mod.build_facts(insights, history, patterns)[:4]
-    body = llm.narrate(chosen, _DIGEST_INSTRUCTION, max_tokens=200)
+    body = llm.narrate(chosen, _DIGEST_INSTRUCTION, max_tokens=200, feature="budget_digest")
     if not body:
         body = " ".join(f["text"] for f in chosen[:3])
 

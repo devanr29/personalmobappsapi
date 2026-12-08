@@ -40,6 +40,7 @@ class ClaudeRun:
     text: str
     session_id: str | None
     tool_calls: list = field(default_factory=list)
+    cost_usd: float = 0.0  # the CLI's API-price estimate, not what the subscription bills
 
 
 def available() -> bool:
@@ -93,12 +94,29 @@ def parse_stream(lines) -> ClaudeRun:
         raise ClaudeError("claude produced no result")
     if result.get("is_error") or result.get("subtype") != "success":
         raise ClaudeError(f"claude {result.get('subtype')}: {str(result.get('result'))[:200]}")
-    return ClaudeRun((result.get("result") or text or "").strip(), session_id, calls)
+    return ClaudeRun((result.get("result") or text or "").strip(), session_id, calls,
+                     float(result.get("total_cost_usd") or 0))
+
+
+def _record_usage(feature: str, model: str, cost_usd: float):
+    """One ai_usage row per successful run; never lets a DB problem fail the AI call."""
+    try:
+        from config import now_jkt
+        from db import db_conn
+        conn = db_conn()
+        try:
+            conn.execute("INSERT INTO ai_usage (ts, feature, model, cost_usd) VALUES (?, ?, ?, ?)",
+                         (now_jkt().isoformat(timespec="seconds"), feature, model, cost_usd))
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception as e:
+        logger.warning(f"ai_usage not recorded: {e}")
 
 
 def run(prompt: str, *, model: str, system_prompt: str = "", mcp_servers: dict | None = None,
         allowed_tools: list | None = None, resume: str | None = None, persist: bool = False,
-        timeout: float = 60, cwd: str | None = None) -> ClaudeRun:
+        timeout: float = 60, cwd: str | None = None, feature: str = "") -> ClaudeRun:
     """One `claude -p` run. `resume` continues an earlier session (which
     must have been started with persist=True)."""
     if not available():
@@ -131,13 +149,16 @@ def run(prompt: str, *, model: str, system_prompt: str = "", mcp_servers: dict |
         _mark_down()
         raise ClaudeError(f"claude failed to start: {e}")
     try:
-        return parse_stream(proc.stdout.splitlines())
+        # shortcut: error results (e.g. max turns) can carry a cost too but aren't recorded; add if they become common
+        result = parse_stream(proc.stdout.splitlines())
     except ClaudeError:
         _mark_down()
         logger.warning(f"claude exit {proc.returncode}: {proc.stderr.strip()[-300:]}")
         raise
+    _record_usage(feature, model, result.cost_usd)
+    return result
 
 
-def complete(system_prompt: str, user_prompt: str, model: str, timeout: float = 45) -> str:
+def complete(system_prompt: str, user_prompt: str, model: str, timeout: float = 45, feature: str = "") -> str:
     """Plain text completion, no tools."""
-    return run(user_prompt, model=model, system_prompt=system_prompt, timeout=timeout).text
+    return run(user_prompt, model=model, system_prompt=system_prompt, timeout=timeout, feature=feature).text

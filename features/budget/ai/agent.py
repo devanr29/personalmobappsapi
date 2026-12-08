@@ -532,7 +532,8 @@ def _answer_claude(question: str):
                 return None
             run = claude_cli.run(prompt, model=MODEL_CLAUDE_AGENT, system_prompt=system,
                                  mcp_servers=servers, allowed_tools=allowed, resume=session,
-                                 persist=True, timeout=remaining, cwd=tempfile.gettempdir())
+                                 persist=True, timeout=remaining, cwd=tempfile.gettempdir(),
+                                 feature="budget_ask")
             _absorb(run, trace, money, pct)
             if not run.text:
                 return None

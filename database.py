@@ -41,6 +41,8 @@ def init_db():
             timestamp   TEXT
         )
     """)
+    # Claude CLI cost estimates (ai/claude_cli.py); queried by hand, no endpoint.
+    conn.execute(f"CREATE TABLE IF NOT EXISTS ai_usage (id {_PK}, ts TEXT, feature TEXT, model TEXT, cost_usd REAL)")
     conn.commit()
     conn.close()
 

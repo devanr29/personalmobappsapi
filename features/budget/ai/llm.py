@@ -76,17 +76,18 @@ def ungrounded_figures(reply: str, allowed_money: set, allowed_pct: set) -> list
     return bad
 
 
-def complete(system_prompt: str, user_prompt: str, max_tokens: int = 400, temperature: float = 0.3) -> str:
+def complete(system_prompt: str, user_prompt: str, max_tokens: int = 400, temperature: float = 0.3,
+             feature: str = "budget") -> str:
     """Claude first; Groq (-> Gemini) when the CLI is missing, down or errors."""
     if claude_cli.available():
         try:
-            return claude_cli.complete(system_prompt, user_prompt, model=MODEL_CLAUDE_NARRATE)
+            return claude_cli.complete(system_prompt, user_prompt, model=MODEL_CLAUDE_NARRATE, feature=feature)
         except Exception as e:  # any failure here must fall back, not break the feature
             logger.warning(f"budget ai: claude failed, falling back to groq: {e}")
     return groq_complete(system_prompt, user_prompt, max_tokens=max_tokens, temperature=temperature)
 
 
-def narrate(facts: list, instruction: str, max_tokens: int = 400):
+def narrate(facts: list, instruction: str, max_tokens: int = 400, feature: str = "budget"):
     """The model's phrasing of `facts` per `instruction`, or None when
     there are no facts, the call fails, or the reply isn't grounded."""
     if not facts:
@@ -98,6 +99,7 @@ def narrate(facts: list, instruction: str, max_tokens: int = 400):
             f"FACTS:\n{facts_block}\n\nTASK: {instruction}",
             max_tokens=max_tokens,
             temperature=0.3,
+            feature=feature,
         )
     except Exception as e:
         logger.warning(f"budget ai narrate failed: {e}")

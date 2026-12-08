@@ -176,7 +176,7 @@ def test_failed_run_cools_down(monkeypatch):
     assert not claude_cli.available()
 
 
-def test_run_builds_a_locked_down_command(monkeypatch):
+def test_run_builds_a_locked_down_command(env, monkeypatch):
     """The real run() with only the subprocess faked."""
     monkeypatch.setattr(claude_cli, "available", lambda: True)
     seen = {}
@@ -184,7 +184,7 @@ def test_run_builds_a_locked_down_command(monkeypatch):
     def fake_run(cmd, **kw):
         seen.update(cmd=cmd, **kw)
         out = "\n".join(_events({"type": "result", "subtype": "success", "is_error": False,
-                                 "result": "ok", "session_id": "s9"}))
+                                 "result": "ok", "session_id": "s9", "total_cost_usd": 0.0125}))
         return type("P", (), {"stdout": out, "stderr": "", "returncode": 0})()
 
     monkeypatch.setattr(claude_cli.subprocess, "run", fake_run)
@@ -198,6 +198,11 @@ def test_run_builds_a_locked_down_command(monkeypatch):
     assert seen["cwd"] == "/tmp" and seen["input"] == "hi"
     assert claude_cli.complete("s", "u", model="haiku") == "ok"
     assert "--no-session-persistence" in seen["cmd"]
+    import db
+    conn = db.db_conn()
+    rows = conn.execute("SELECT feature, model, cost_usd FROM ai_usage ORDER BY id").fetchall()
+    conn.close()
+    assert [tuple(r) for r in rows] == [("", "sonnet", 0.0125), ("", "haiku", 0.0125)]
 
 
 @pytest.mark.parametrize("reply, expected", [

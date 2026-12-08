@@ -264,7 +264,7 @@ def answer(question: str):
     result_facts = _EXECUTORS[p["query"]](p, view, insights, history, patterns)
 
     reply = llm.narrate(result_facts, _ANSWER_INSTRUCTION.format(question=question.replace('"', "'")),
-                        max_tokens=250)
+                        max_tokens=250, feature="budget_ask_menu")
     return {
         "answer": reply or "\n".join(f["text"] for f in result_facts),
         "query": p,
