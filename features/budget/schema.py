@@ -373,10 +373,22 @@ def _migration_8():
     return [_add_ai_alert_prefs]
 
 
+def _migration_9():
+    """Wallet transfer legs (Transfer system category) were pulled as
+    expense/income, inflating spend and income. wallet/mapping.py now
+    files them as 'transfer'; this re-files the rows already synced.
+    Synced wallets take their balance from Wallet, so no balance moves."""
+    return [
+        "UPDATE budget_transactions SET direction = 'transfer' "
+        "WHERE source = 'wallet' AND direction IN ('expense', 'income') "
+        "AND wallet_category_remote_id = '5c5c4e21-00c8-8000-8000-000000000000'"
+    ]
+
+
 # MIGRATIONS[i] upgrades schema version i -> i+1.
 MIGRATIONS = [
     _migration_0(), _migration_1(), _migration_2(), _migration_3(), _migration_4(), _migration_5(),
-    _migration_6(), _migration_7(), _migration_8(),
+    _migration_6(), _migration_7(), _migration_8(), _migration_9(),
 ]
 BUDGET_SCHEMA_VERSION = len(MIGRATIONS)
 

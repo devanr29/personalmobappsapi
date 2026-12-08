@@ -45,6 +45,15 @@ def test_record_to_transaction_fields_transfer_wallet_id_forces_transfer_directi
     assert fields["amount"] == 20000
 
 
+def test_record_to_transaction_fields_transfer_category_is_transfer_both_legs():
+    for value in (-20000, 20000):
+        record = {"id": "r1", "convertedAmount": {"value": value}, "recordDate": "2026-08-01T00:00:00Z"}
+        fields = mapping.record_to_transaction_fields(
+            record, category_remote_id=mapping.WALLET_TRANSFER_CATEGORY_ID, wallet_id=1)
+        assert fields["direction"] == "transfer"
+        assert fields["transfer_wallet_id"] is None
+
+
 # ================================================================
 # embeds — bare id string or {"id": ...} object
 # ================================================================

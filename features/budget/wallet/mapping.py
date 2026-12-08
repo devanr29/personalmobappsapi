@@ -181,7 +181,12 @@ def record_to_transaction_fields(
     features/budget/repo.py's _TXN_LIST_SQL) regardless of whether it
     resolved to a local category_id or is a restricted system category —
     either way it's just a label, never budget structure."""
-    direction = "transfer" if transfer_wallet_id is not None else record_direction(record)
+    # Each leg of a Wallet transfer is its own record tagged with the Transfer
+    # system category; filing it as 'transfer' keeps it out of spend/income.
+    if transfer_wallet_id is not None or category_remote_id == WALLET_TRANSFER_CATEGORY_ID:
+        direction = "transfer"
+    else:
+        direction = record_direction(record)
     amount = abs(record_amount_idr(record))
     return {
         "occurred_at": record_date_to_wib(record.get("recordDate")),
