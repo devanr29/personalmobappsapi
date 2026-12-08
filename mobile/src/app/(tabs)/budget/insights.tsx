@@ -319,7 +319,7 @@ function StatsRow({ data }: { data: BudgetInsights }) {
           IconComponent={data.stats.burnRateVsIdeal <= 0 ? TrendDown : TrendUp}
           value={formatRupiah(data.stats.avgDailySpend)}
           valueTone={data.stats.burnRateVsIdeal <= 0 ? "positive" : "negative"}
-          label="Avg daily spend"
+          label="Everyday spend /day"
           tileIndex={data.stats.burnRateVsIdeal <= 0 ? 2 : 3}
         />
       </HStack>

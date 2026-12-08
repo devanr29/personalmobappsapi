@@ -282,6 +282,7 @@ export interface BudgetInsights {
   categoriesTop: CategoryTopItem[];
   budgetVsActual: BudgetVsActual[];
   stats: InsightsStats;
+  forecast: BudgetForecast;
   heatmap: HeatmapPayload;
   wallets: WalletComposition;
 }
@@ -490,4 +491,21 @@ export interface FinancialProfile {
   investments: { type: InvestmentType; amount: number }[];
   notes: string | null;
   updatedAt: string | null;
+}
+
+/** insights.forecast — payday projection from everyday spending only
+ * (bills, fixed categories and bill/category payments left out). */
+export interface BudgetForecast {
+  dailyRate: number;
+  rates: { period: number; recent?: number; usual?: number };
+  pastPeriods: number;
+  dayToDaySpendToDate: number;
+  projectedRemainingSpend: number;
+  projectedEndBalance: number;
+  /** At the highest of the three rates. */
+  projectedEndBalanceLow: number;
+  /** At the lowest of the three rates. */
+  projectedEndBalanceHigh: number;
+  projectedPeriodSpend: number;
+  savingsRate: number | null;
 }

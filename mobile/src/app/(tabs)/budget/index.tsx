@@ -16,6 +16,7 @@ import { useBudgetRevision } from "@/features/budget/BudgetProvider";
 import {
   createTransaction, getBreakdown, listBills, listCategories, listTransactions, payBill, payCategory, snapshotFromBreakdown, unpayBill, unpayCategory,
 } from "@/features/budget/api";
+import { AdvisorPanel } from "@/features/budget/components/AdvisorPanel";
 import { AiInsightsCard } from "@/features/budget/components/AiInsightsCard";
 import { AttachTransactionSheet, type AttachMode, type AttachTarget } from "@/features/budget/components/AttachTransactionSheet";
 import { BudgetItemSheet } from "@/features/budget/components/BudgetItemSheet";
@@ -306,6 +307,7 @@ export default function BudgetOverviewScreen() {
                   </>
                 ) : (
                   <>
+                    <AdvisorPanel revision={revision} />
                     <AiInsightsCard revision={revision} />
                     <LinkRow label="Trends" hint="Spending charts, calendar and category patterns" onPress={() => router.push("/budget/insights")} />
                   </>
