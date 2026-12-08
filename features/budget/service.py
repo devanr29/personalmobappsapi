@@ -1007,9 +1007,12 @@ def build_insights():
 
         cumulative_spend = sum(d["spend"] for d in daily)
         today_card = get_today_card(view=view, conn=conn)
-        projection = insights.project_end_balance(
+        projection = insights.forecast(
+            day_rows=repo.day_to_day_spend(conn=conn), current_period_id=period["id"], through=through.isoformat(),
+            elapsed_days=elapsed_days, days_left=view["days_left"],
             money_in_hand=view["remaining"], total_still_owed=view["total_still_owed"],
-            cumulative_spend=cumulative_spend, elapsed_days=elapsed_days, days_left=view["days_left"],
+            unpaid_fixed=sum(e["amount"] for e in view["still_owed"] + view["pending_amounts"]),
+            spend_to_date=cumulative_spend, monthly_income=repo.get_profile()["monthly_income"],
         )
 
         wallets = repo.get_wallets(conn=conn)
@@ -1043,15 +1046,16 @@ def build_insights():
                 "dailyBudget": int(view["daily_budget"]),
                 "statusLevel": view["status_level"],
                 "spendToDate": cumulative_spend,
-                "avgDailySpend": projection["avgDailySpend"],
+                "avgDailySpend": projection["dailyRate"],
                 "projectedRemainingSpend": projection["projectedRemainingSpend"],
                 "projectedEndBalance": projection["projectedEndBalance"],
-                "burnRateVsIdeal": projection["avgDailySpend"] - pace["idealPerDay"],
+                "burnRateVsIdeal": projection["dailyRate"] - pace["idealPerDay"],
                 "largestExpense": _camel_largest_expense(repo.largest_expense_for_period(period["id"], conn=conn)),
                 "spendSparkline": insights.trailing_days(daily, 7),
                 "todayAllowance": today_card["allowance"] if today_card else 0,
                 "todayRemaining": today_card["remainingToday"] if today_card else 0,
             },
+            "forecast": projection,
             "heatmap": insights.heatmap_cells(daily),
             "wallets": {"items": wallet_items, "total": wallet_total, "spendableTotal": spendable_total},
         }

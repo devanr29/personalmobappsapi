@@ -242,3 +242,22 @@ def test_profile_roundtrip_and_validation(budget_env, client, auth_headers):
     for bad in ({"monthlyIncome": -1}, {"riskTolerance": "yolo"}, {"emergencyFundWalletId": 999},
                 {"debts": [{"balance": 5}]}, {"investments": [{"type": "nft", "amount": 1}]}):
         assert client.patch("/api/budget/profile", headers=auth_headers, json=bad).status_code == 400, bad
+
+
+def test_day_to_day_spend_leaves_out_bills_fixed_and_payments(budget_env):
+    repo, service = budget_env["repo"], budget_env["service"]
+    wallet, food = _seed(budget_env)  # Rp 250.000 groceries (variable)
+    rent = repo.create_category("Rent", "fixed")
+    bill = repo.create_bill("Internet", 300_000, due_day=5)
+    period_id = service.build_period_view()["period_id"]
+    repo.create_transaction(40_000, "expense", wallet_id=wallet["id"], period_id=period_id)           # uncategorized
+    repo.create_transaction(2_000_000, "expense", wallet_id=wallet["id"], period_id=period_id, category_id=rent["id"])
+    service.pay_bill(bill["id"], wallet_id=wallet["id"])
+
+    rows = repo.day_to_day_spend()
+    assert sum(r["spend"] for r in rows) == 290_000
+    by_cat = {c["name"]: c["spend"] for c in repo.day_spend_by_category(rows[0]["date"])}
+    assert by_cat == {"Food": 250_000, "Uncategorized": 40_000}
+
+    forecast = service.build_insights()["forecast"]
+    assert forecast["dayToDaySpendToDate"] == 290_000

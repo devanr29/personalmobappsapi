@@ -119,6 +119,20 @@ def _period_progress(period: dict, today: datetime.date) -> tuple:
     return (through - start).days + 1, max((end - start).days, 1)
 
 
+def _checkin_body(now):
+    """The AI-written check-in, or None to keep the one-line rules text."""
+    from features.budget.ai.checkin import build_checkin_body
+    from features.budget.service import build_insights
+    try:
+        insights = build_insights()
+        if insights is None:
+            return None
+        return build_checkin_body(insights, repo.day_spend_by_category(now.date().isoformat()))
+    except Exception as e:
+        logger.warning(f"daily check-in: AI body failed, sending the plain one: {e}")
+        return None
+
+
 def run_budget_alerts(now=None, checkin: bool = False) -> list:
     """Orchestration: gather live data, evaluate, dedupe, deliver
     (best-effort push), log. Returns the alerts that were newly logged
@@ -152,6 +166,11 @@ def run_budget_alerts(now=None, checkin: bool = False) -> list:
                  for r in spend_rows]
         spikes = category_spikes(spend, build_category_patterns(months=6), elapsed_days, total_days)
         candidates += evaluate_anomalies(prefs=prefs, period=period, spikes=spikes)
+
+    for alert in candidates:
+        if alert["kind"] == "daily_checkin":
+            alert["title"] = "Tonight's check-in"
+            alert["body"] = _checkin_body(now) or alert["body"]
 
     fired = []
     for alert in candidates:

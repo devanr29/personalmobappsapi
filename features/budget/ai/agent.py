@@ -255,8 +255,8 @@ def tool_get_budget_overview(ctx):
             "not included. dailyBudget = freeMoney / daysLeft.",
             "Spending X per day until payday leaves freeMoney - X * daysLeft (today excluded). If today "
             "also counts as an X day, further subtract max(X - todaySpent, 0).",
-            "spendToDate and avgDailySpend include bills and large one-off payments, so avgDailySpend "
-            "is not a typical day's spending.",
+            "spendToDate includes bills and large one-off payments. avgDailySpend is the forecast's "
+            "everyday rate: bills, fixed categories and bill/category payments excluded.",
         ],
     }
 

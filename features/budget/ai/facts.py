@@ -70,6 +70,18 @@ def category_spikes(categories: list, patterns: dict, elapsed_days: int, total_d
     return spikes
 
 
+def projection_fact(stats: dict) -> dict:
+    """Payday forecast; avgDailySpend is the forecast's day-to-day rate
+    (bills and other payments excluded)."""
+    projected = stats["projectedEndBalance"]
+    rate = fmt_rp(stats["avgDailySpend"])
+    if projected < 0:
+        return _fact("projection", f"At about {rate}/day of everyday spending, the period is projected "
+                     f"to end {fmt_rp(-projected)} short before payday.", 3, "bad")
+    return _fact("projection", f"At about {rate}/day of everyday spending, the period is projected "
+                 f"to end with {fmt_rp(projected)} to spare.", 1, "good")
+
+
 def build_facts(insights: dict, history: dict = None, patterns: dict = None) -> list:
     """Every fact worth knowing about the current period, most severe
     first (stable within a severity, so ordering is deterministic)."""
@@ -80,21 +92,7 @@ def build_facts(insights: dict, history: dict = None, patterns: dict = None) -> 
     pace = insights["pace"]
     facts = []
 
-    projected = stats["projectedEndBalance"]
-    if projected < 0:
-        facts.append(_fact(
-            "projection",
-            f"At the current average of {fmt_rp(stats['avgDailySpend'])}/day, the period is projected "
-            f"to end {fmt_rp(-projected)} short before payday.",
-            3, "bad",
-        ))
-    else:
-        facts.append(_fact(
-            "projection",
-            f"At the current average of {fmt_rp(stats['avgDailySpend'])}/day, the period is projected "
-            f"to end with {fmt_rp(projected)} to spare.",
-            1, "good",
-        ))
+    facts.append(projection_fact(stats))
 
     if pace["envelope"] > 0 and pace["points"]:
         ahead_by = pace["aheadBy"]

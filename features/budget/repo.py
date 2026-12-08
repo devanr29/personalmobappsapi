@@ -1241,6 +1241,54 @@ def category_spend_ranked_for_period(period_id, conn=None) -> list:
     ]
 
 
+# Expenses that are ordinary daily spending: not a bill payment, not a
+# fixed-kind category, not linked to a bill/category payment.
+_DAY_TO_DAY = (
+    "t.direction = 'expense' AND t.bill_id IS NULL AND (c.kind IS NULL OR c.kind <> 'fixed') "
+    "AND NOT EXISTS (SELECT 1 FROM budget_payment_transactions pt WHERE pt.transaction_id = t.id)"
+)
+
+
+def day_to_day_spend(periods=7, conn=None) -> list:
+    """Day-to-day spend per day for the latest `periods` pay periods
+    (current one included), for insights.forecast()."""
+    owns_conn = conn is None
+    if owns_conn:
+        conn = db_conn()
+    rows = conn.execute(
+        "SELECT p.id, p.start_date, p.end_date, substr(t.occurred_at, 1, 10), SUM(t.amount) "
+        "FROM budget_periods p "
+        "JOIN budget_transactions t ON t.period_id = p.id AND t.deleted_at IS NULL "
+        "LEFT JOIN budget_categories c ON c.id = t.category_id "
+        "WHERE p.id IN (SELECT id FROM budget_periods ORDER BY start_date DESC LIMIT ?) AND " + _DAY_TO_DAY + " "
+        "GROUP BY p.id, p.start_date, p.end_date, substr(t.occurred_at, 1, 10)",
+        (periods,),
+    ).fetchall()
+    if owns_conn:
+        conn.close()
+    return [{"period_id": r[0], "start_date": r[1], "end_date": r[2], "date": r[3], "spend": _int0(r[4])} for r in rows]
+
+
+def day_spend_by_category(date, conn=None) -> list:
+    """One day's day-to-day spend by category (budget name, else the Wallet
+    category name), largest first. For the nightly check-in."""
+    owns_conn = conn is None
+    if owns_conn:
+        conn = db_conn()
+    rows = conn.execute(
+        "SELECT COALESCE(c.name, wcn.name), SUM(t.amount), COUNT(*) "
+        "FROM budget_transactions t "
+        "LEFT JOIN budget_categories c ON c.id = t.category_id "
+        "LEFT JOIN budget_wallet_category_names wcn ON wcn.remote_id = t.wallet_category_remote_id "
+        "WHERE t.deleted_at IS NULL AND substr(t.occurred_at, 1, 10) = ? AND " + _DAY_TO_DAY + " "
+        "GROUP BY COALESCE(c.name, wcn.name) ORDER BY SUM(t.amount) DESC",
+        (date,),
+    ).fetchall()
+    if owns_conn:
+        conn.close()
+    return [{"name": r[0] or "Uncategorized", "spend": _int0(r[1]), "count": r[2]} for r in rows]
+
+
 def period_totals(limit=6) -> list:
     """The most recent `limit` periods, ascending (oldest first — reversed
     after the DESC/LIMIT so the limit applies to the right end of the

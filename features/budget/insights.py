@@ -101,23 +101,64 @@ def budget_vs_actual(categories: list, spend_by_id: dict) -> list:
     return out
 
 
-def project_end_balance(*, money_in_hand: int, total_still_owed: int, cumulative_spend: int,
-                        elapsed_days: int, days_left: int) -> dict:
-    """Straight-line run-rate projection over ALL spend (unlike the pace
-    chart, which is variable-only) — this is about cash, not a budget
-    envelope. Deliberately does NOT also subtract the unspent portion of
-    variable budgets (already folded into total_still_owed upstream via
-    still-to-be-reserved amounts): that would reserve the same future
-    rupiah twice, once as "still owed" and again as "projected spend".
-    elapsed_days clamped to >= 1 (day one of a period can't divide by
-    zero); days_left clamped to >= 0."""
+# Blend weights for the day-to-day rate. Recent days predict tomorrow best;
+# the usual rate (past periods) steadies a young period or a noisy week.
+_RATE_WEIGHTS = {"recent": 0.5, "period": 0.3, "usual": 0.2}
+_YOUNG_PERIOD_WEIGHTS = {"period": 0.4, "usual": 0.6}
+_RECENT_DAYS = 7
+
+
+def forecast(*, day_rows: list, current_period_id: int, through: str, elapsed_days: int, days_left: int,
+             money_in_hand: int, total_still_owed: int, unpaid_fixed: int, spend_to_date: int,
+             monthly_income: int = None) -> dict:
+    """Where the period ends up, from day-to-day spend only (no bill or
+    category payments, no fixed-kind categories): those are lumps already
+    covered by total_still_owed, and averaging them in projected a paid
+    rent into every remaining day.
+
+    day_rows: repo.day_to_day_spend() — {period_id, start_date, end_date,
+    date, spend} for the current and a few past periods. The range uses the
+    lowest and highest of the three rates, so it says how much the answer
+    depends on which pace holds."""
+    current = {r["date"]: r["spend"] for r in day_rows if r["period_id"] == current_period_id}
     elapsed = max(elapsed_days, 1)
-    avg_daily = round(cumulative_spend / elapsed)
-    projected_remaining = avg_daily * max(days_left, 0)
+    days_left = max(days_left, 0)
+    period_spend = sum(current.values())
+    rates = {"period": period_spend / elapsed}
+
+    if elapsed_days >= _RECENT_DAYS:
+        end = datetime.date.fromisoformat(through)
+        window = {(end - datetime.timedelta(days=i)).isoformat() for i in range(_RECENT_DAYS)}
+        rates["recent"] = sum(v for d, v in current.items() if d in window) / _RECENT_DAYS
+
+    past = {}
+    for r in day_rows:
+        if r["period_id"] != current_period_id:
+            p = past.setdefault(r["period_id"], {"spend": 0, "days": max((
+                datetime.date.fromisoformat(r["end_date"]) - datetime.date.fromisoformat(r["start_date"])).days, 1)})
+            p["spend"] += r["spend"]
+    if past:
+        rates["usual"] = sum(p["spend"] / p["days"] for p in past.values()) / len(past)
+
+    weights = _RATE_WEIGHTS if "recent" in rates else _YOUNG_PERIOD_WEIGHTS
+    used = {k: w for k, w in weights.items() if k in rates}
+    rate = round(sum(rates[k] * w for k, w in used.items()) / sum(used.values()))
+    low, high = round(min(rates.values())), round(max(rates.values()))
+
+    available = money_in_hand - total_still_owed
+    remaining = rate * days_left
+    period_total = spend_to_date + unpaid_fixed + remaining
     return {
-        "avgDailySpend": avg_daily,
-        "projectedRemainingSpend": projected_remaining,
-        "projectedEndBalance": money_in_hand - total_still_owed - projected_remaining,
+        "dailyRate": rate,
+        "rates": {k: round(v) for k, v in rates.items()},
+        "pastPeriods": len(past),
+        "dayToDaySpendToDate": period_spend,
+        "projectedRemainingSpend": remaining,
+        "projectedEndBalance": available - remaining,
+        "projectedEndBalanceLow": available - high * days_left,
+        "projectedEndBalanceHigh": available - low * days_left,
+        "projectedPeriodSpend": period_total,
+        "savingsRate": round((monthly_income - period_total) / monthly_income, 4) if monthly_income else None,
     }
 
 

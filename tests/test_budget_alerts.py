@@ -7,6 +7,14 @@ import pytest
 
 from features.budget.alerts import evaluate_alerts
 
+
+@pytest.fixture(autouse=True)
+def _no_real_groq(monkeypatch):
+    """The check-in narrates through llm.complete; never reach Groq here."""
+    def offline(*a, **k):
+        raise RuntimeError("offline in tests")
+    monkeypatch.setattr("features.budget.ai.llm.groq_complete", offline)
+
 DEFAULT_PREFS = {
     "daily_checkin_enabled": True, "daily_checkin_time": "20:00",
     "bill_due_lead_days": 2, "over_budget_enabled": True,
@@ -243,3 +251,34 @@ def test_run_daily_checkin_still_checks_in_when_sync_fails(budget_env, monkeypat
 
     fired = alerts_module.run_daily_checkin(now=datetime.datetime(2026, 8, 3, 23, 59))
     assert "daily_checkin" in [a["kind"] for a in fired]
+
+
+def test_daily_checkin_body_is_ai_written_when_grounded(budget_env, monkeypatch):
+    alerts_module, service, repo = budget_env
+    wallet = repo.create_wallet("Cash", opening_balance=1_000_000, is_default=True)
+    view = service.build_period_view()
+    from config import now_jkt
+    now = now_jkt().replace(tzinfo=None, hour=23, minute=59)
+    repo.create_transaction(40_000, "expense", wallet_id=wallet["id"], period_id=view["period_id"], note="Lunch")
+    monkeypatch.setattr("push.send_push_notification", lambda *a, **k: False)
+    seen = {}
+
+    def model(system, user, **k):
+        seen["user"] = user
+        return "You spent Rp 40.000 today."
+    monkeypatch.setattr("features.budget.ai.llm.groq_complete", model)
+
+    fired = alerts_module.run_budget_alerts(now=now, checkin=True)
+    checkin = next(a for a in fired if a["kind"] == "daily_checkin")
+    assert checkin["title"] == "Tonight's check-in"
+    assert checkin["body"] == "You spent Rp 40.000 today."
+    assert "projected" in seen["user"]
+
+
+def test_daily_checkin_falls_back_to_fact_text_when_model_is_down(budget_env, monkeypatch):
+    alerts_module, service, repo = budget_env
+    repo.create_wallet("Cash", opening_balance=1_000_000, is_default=True)
+    monkeypatch.setattr("push.send_push_notification", lambda *a, **k: False)
+    fired = alerts_module.run_budget_alerts(now=datetime.datetime(2026, 8, 3, 23, 59), checkin=True)
+    checkin = next(a for a in fired if a["kind"] == "daily_checkin")
+    assert "From tomorrow the daily budget is" in checkin["body"] and "projected" in checkin["body"]

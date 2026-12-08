@@ -137,31 +137,50 @@ def test_budget_vs_actual_overspend_clamped_not_negative():
 
 
 # ================================================================
-# project_end_balance
+# forecast
 # ================================================================
-def test_project_end_balance_elapsed_days_zero_does_not_divide_by_zero():
-    result = insights.project_end_balance(
-        money_in_hand=1_000_000, total_still_owed=200_000, cumulative_spend=0, elapsed_days=0, days_left=20,
-    )
-    assert result["avgDailySpend"] == 0
-    assert result["projectedRemainingSpend"] == 0
+def _rows(period_id, start, end, spends):
+    """spends: {date: amount} -> repo.day_to_day_spend() rows."""
+    return [{"period_id": period_id, "start_date": start, "end_date": end, "date": d, "spend": v} for d, v in spends.items()]
 
 
-def test_project_end_balance_days_left_zero():
-    result = insights.project_end_balance(
-        money_in_hand=1_000_000, total_still_owed=200_000, cumulative_spend=100_000, elapsed_days=10, days_left=0,
-    )
-    assert result["projectedRemainingSpend"] == 0
-    assert result["projectedEndBalance"] == 800_000
+def _forecast(day_rows, **kw):
+    args = dict(day_rows=day_rows, current_period_id=2, through="2026-08-04", elapsed_days=10, days_left=20,
+                money_in_hand=2_000_000, total_still_owed=500_000, unpaid_fixed=400_000, spend_to_date=900_000)
+    args.update(kw)
+    return insights.forecast(**args)
 
 
-def test_project_end_balance_formula():
-    result = insights.project_end_balance(
-        money_in_hand=1_000_000, total_still_owed=100_000, cumulative_spend=200_000, elapsed_days=10, days_left=10,
-    )
-    assert result["avgDailySpend"] == 20_000
-    assert result["projectedRemainingSpend"] == 200_000
-    assert result["projectedEndBalance"] == 1_000_000 - 100_000 - 200_000
+def test_forecast_blends_recent_period_and_usual_rates():
+    current = {f"2026-07-{d}": 50_000 for d in range(26, 29)}           # 3 early days, outside the 7-day window
+    current.update({f"2026-08-0{d}": 10_000 for d in range(1, 5)})       # 4 recent days
+    past = _rows(1, "2026-06-25", "2026-07-25", {"2026-07-01": 600_000})  # 30 days -> 20.000/day
+    result = _forecast(_rows(2, "2026-07-25", "2026-08-25", current) + past)
+    # period 190.000/10 = 19.000; recent 40.000/7 = 5.714; usual 20.000
+    assert result["rates"] == {"period": 19_000, "recent": 5_714, "usual": 20_000}
+    rate = round(0.5 * 40_000 / 7 + 0.3 * 19_000 + 0.2 * 20_000)
+    assert result["dailyRate"] == rate and result["pastPeriods"] == 1
+    assert result["projectedEndBalance"] == 2_000_000 - 500_000 - rate * 20
+    assert result["projectedEndBalanceLow"] == 1_500_000 - 20_000 * 20
+    assert result["projectedEndBalanceHigh"] == 1_500_000 - 5_714 * 20
+    assert result["projectedPeriodSpend"] == 900_000 + 400_000 + rate * 20
+    assert result["savingsRate"] is None
+
+
+def test_forecast_young_period_leans_on_usual_and_reports_savings():
+    current = _rows(2, "2026-07-25", "2026-08-25", {"2026-07-25": 30_000})
+    past = _rows(1, "2026-06-25", "2026-07-25", {"2026-07-01": 600_000})
+    result = _forecast(current + past, elapsed_days=2, days_left=29, spend_to_date=30_000, monthly_income=10_000_000)
+    assert "recent" not in result["rates"]
+    assert result["dailyRate"] == round(0.4 * 15_000 + 0.6 * 20_000)
+    assert result["savingsRate"] == round((10_000_000 - result["projectedPeriodSpend"]) / 10_000_000, 4)
+
+
+def test_forecast_with_no_history_or_days_left():
+    result = _forecast([], elapsed_days=0, days_left=0)
+    assert result["dailyRate"] == 0 and result["projectedRemainingSpend"] == 0
+    assert result["projectedEndBalance"] == 1_500_000
+
 
 
 # ================================================================
