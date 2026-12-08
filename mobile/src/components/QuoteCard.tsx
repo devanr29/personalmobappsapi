@@ -13,7 +13,7 @@ export function QuoteCard({ quote, author }: QuoteCardProps) {
   const theme = useTheme();
 
   return (
-    <Card>
+    <Card variant="muted">
       <Stack gap={1.5}>
         <Quotes size={17} weight="fill" color={theme.colors.accent} />
         <Text variant="body" tone="secondary" style={{ fontStyle: "italic" }}>

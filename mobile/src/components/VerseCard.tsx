@@ -21,7 +21,7 @@ export function VerseCard({ refLabel, surah, translation, onPress }: VerseCardPr
       accessibilityRole="button"
       accessibilityLabel={`Verse of the day, ${surah} ${refLabel}: ${translation}. Open reflection in chat`}
     >
-      <Card>
+      <Card variant="tint">
         <Stack gap={1.5}>
           <BookOpenText size={17} weight="fill" color={theme.colors.accent} />
           <Text variant="body" tone="secondary">

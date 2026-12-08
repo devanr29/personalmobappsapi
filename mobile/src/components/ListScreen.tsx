@@ -31,7 +31,7 @@ export function ListScreen<T>({
 }: ListScreenProps<T>) {
   const styles = useStyles((t) => ({
     scroll: { flex: 1, backgroundColor: t.colors.bg },
-    content: { padding: t.spacing[4], paddingTop: t.spacing[5], paddingBottom: t.spacing[3] },
+    content: { padding: t.spacing[5], paddingTop: t.spacing[4], paddingBottom: t.spacing[3] },
   }));
 
   if (loading) {
