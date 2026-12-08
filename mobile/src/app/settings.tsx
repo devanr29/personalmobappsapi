@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
-import { CaretRight, Check, Wallet } from "phosphor-react-native";
+import { CaretRight, Wallet } from "phosphor-react-native";
 import { useEffect, useState } from "react";
-import { ScrollView, TextInput, View } from "react-native";
+import { ScrollView, TextInput } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { DEFAULT_API_URL, getApiUrl, setApiUrlOverride } from "@/api/client";
@@ -12,10 +12,6 @@ import { HStack, Stack, Text } from "@/theme/primitives";
 import { useSettings } from "@/theme/SettingsProvider";
 import { useTheme } from "@/theme/ThemeProvider";
 import { type ThemeMode } from "@/theme/ThemeProvider";
-import { accentOptions, cornerPresets, groundPresets, type CornerPresetName, type GroundPresetName } from "@/theme/tokens";
-
-const GROUND_OPTIONS: GroundPresetName[] = ["Midnight", "Deep indigo", "Slate"];
-const CORNER_OPTIONS: CornerPresetName[] = ["Rounded", "Crisp"];
 const MODE_OPTIONS: ThemeMode[] = ["light", "dark"];
 
 export default function SettingsScreen() {
@@ -52,13 +48,13 @@ export default function SettingsScreen() {
             <Text variant="label" tone="secondary">
               Theme
             </Text>
-            <HStack bg={theme.colors.bg} radius="pill" p={1}>
+            <HStack bg={theme.colors.surfaceMuted} radius="pill" p={1}>
               {MODE_OPTIONS.map((m) => {
                 const selected = themeConfig.mode === m;
                 return (
                   <PressableScale
                     key={m}
-                    onPress={() => setThemeConfig({ ...themeConfig, mode: m })}
+                    onPress={() => setThemeConfig({ mode: m })}
                     accessibilityRole="button"
                     accessibilityLabel={`${m === "light" ? "Light" : "Dark"} theme`}
                     style={{ flex: 1 }}
@@ -67,9 +63,9 @@ export default function SettingsScreen() {
                       py={2}
                       radius="pill"
                       align="center"
-                      bg={selected ? theme.colors.accent : "transparent"}
+                      bg={selected ? theme.colors.ink : "transparent"}
                     >
-                      <Text variant="label" style={{ color: selected ? theme.colors.bg : theme.colors.neutral[500], fontFamily: theme.fontFamily.semiBold }}>
+                      <Text variant="label" style={{ color: selected ? theme.colors.onInk : theme.colors.neutral[500], fontFamily: theme.fontFamily.medium }}>
                         {m === "light" ? "Light" : "Dark"}
                       </Text>
                     </Stack>
@@ -95,125 +91,6 @@ export default function SettingsScreen() {
               style={{ ...theme.type.body, color: theme.colors.text }}
               returnKeyType="done"
             />
-          </Stack>
-        </Card>
-
-        <Card>
-          <Stack gap={3}>
-            <Text variant="label" tone="secondary">
-              Accent
-            </Text>
-            <HStack gap={3} wrap>
-              {accentOptions.map((option) => {
-                const selected = themeConfig.accent === option.hex;
-                return (
-                  <PressableScale
-                    key={option.hex}
-                    onPress={() => setThemeConfig({ ...themeConfig, accent: option.hex })}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Accent ${option.name}`}
-                  >
-                    <View
-                      style={{
-                        width: 40,
-                        height: 40,
-                        borderRadius: theme.radius.full,
-                        backgroundColor: option.hex,
-                        alignItems: "center",
-                        justifyContent: "center",
-                        borderWidth: selected ? 2 : 0,
-                        borderColor: theme.colors.text,
-                      }}
-                    >
-                      {selected ? <Check size={16} weight="bold" color={theme.colors.bg} /> : null}
-                    </View>
-                  </PressableScale>
-                );
-              })}
-            </HStack>
-          </Stack>
-        </Card>
-
-        {themeConfig.mode === "dark" ? (
-        <Card>
-          <Stack gap={3}>
-            <Text variant="label" tone="secondary">
-              Ground
-            </Text>
-            <HStack gap={3}>
-              {GROUND_OPTIONS.map((name) => {
-                const preset = groundPresets[name];
-                const selected = themeConfig.groundPreset === name;
-                return (
-                  <PressableScale
-                    key={name}
-                    onPress={() => setThemeConfig({ ...themeConfig, groundPreset: name })}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Ground ${name}`}
-                    style={{ flex: 1 }}
-                  >
-                    <Stack gap={1.5} align="center">
-                      <View
-                        style={{
-                          width: "100%",
-                          height: 40,
-                          borderRadius: theme.radius.md,
-                          backgroundColor: preset.bg,
-                          borderWidth: selected ? 2 : 1,
-                          borderColor: selected ? theme.colors.accent : theme.colors.divider,
-                          overflow: "hidden",
-                        }}
-                      >
-                        <View style={{ position: "absolute", right: 0, bottom: 0, top: "50%", left: "50%", backgroundColor: preset.surface }} />
-                      </View>
-                      <Text variant="caption" tone={selected ? "accent" : "muted"}>
-                        {name}
-                      </Text>
-                    </Stack>
-                  </PressableScale>
-                );
-              })}
-            </HStack>
-          </Stack>
-        </Card>
-        ) : null}
-
-        <Card>
-          <Stack gap={3}>
-            <Text variant="label" tone="secondary">
-              Corners
-            </Text>
-            <HStack gap={3}>
-              {CORNER_OPTIONS.map((name) => {
-                const preset = cornerPresets[name];
-                const selected = themeConfig.cornerPreset === name;
-                return (
-                  <PressableScale
-                    key={name}
-                    onPress={() => setThemeConfig({ ...themeConfig, cornerPreset: name })}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Corners ${name}`}
-                    style={{ flex: 1 }}
-                  >
-                    <Stack gap={1.5} align="center">
-                      <View
-                        style={{
-                          width: "100%",
-                          height: 40,
-                          borderRadius: preset.lg,
-                          backgroundColor: theme.colors.bg,
-                          borderWidth: selected ? 2 : 1,
-                          borderColor: selected ? theme.colors.accent : theme.colors.divider,
-                        }}
-                      />
-                      <Text variant="caption" tone={selected ? "accent" : "muted"}>
-                        {name}
-                      </Text>
-                    </Stack>
-                  </PressableScale>
-                );
-              })}
-            </HStack>
           </Stack>
         </Card>
 

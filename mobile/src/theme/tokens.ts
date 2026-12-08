@@ -1,33 +1,8 @@
-// Nocturne v3 — light/dark design system imported from the "Nocturne.dc.html"
-// Claude Design project (Nunito Sans, shadow-based elevation, colorful icon
-// tiles). Supersedes v2's dark-only, hairline-only system. Spacing is a real
-// 4pt grid; type roles are complete RN TextStyle objects so a component never
-// has to hand-assemble fontFamily/lineHeight/letterSpacing.
+// Nocturne v4: blue / ink / lime, using the Outfit typeface. Colors are sampled from the
+// redesign reference (docs/UI_REDESIGN_PLAN.md §1). The palette is fixed:
+// v4 dropped the user accent, ground and corner pickers. Spacing is a 4pt
+// grid. Type roles are complete RN TextStyle objects.
 import type { TextStyle } from "react-native";
-
-export const neutral = {
-  100: "#f3f5fe",
-  200: "#e4e7f5",
-  300: "#cfd3e5",
-  400: "#b2b6ca",
-  500: "#9397ab",
-  600: "#75798c",
-  700: "#595d6c",
-  800: "#3f424d",
-  900: "#292b31",
-} as const;
-
-export const accentRamp = {
-  100: "#f5f4ff",
-  200: "#e7e5fe",
-  300: "#d2cefd",
-  400: "#b5abfc",
-  500: "#968ae0",
-  600: "#796cbf",
-  700: "#5d5294",
-  800: "#423a6a",
-  900: "#2b2741",
-} as const;
 
 export type NineStepRamp = {
   100: string; 200: string; 300: string; 400: string; 500: string;
@@ -45,90 +20,125 @@ export type ElevationLevel = {
 
 export type TileTint = { bg: string; fg: string };
 
-// Mirrors a 100..900 ramp end-for-end (100<->900, 200<->800, ... 500 stays
-// put). Every call site that reads `neutral`/`accentRamp` picks two indices
-// far apart for an fg/bg contrast pair (e.g. bg=900/fg=300) rather than
-// relying on absolute lightness, so reversing the whole ramp turns a
-// dark-native "light fg on dark fill" pair into a correct "dark fg on light
-// fill" pair for the other theme with zero call-site changes. NOT used for
-// chart.sequential, which has a fixed magnitude-order direction (low value =
-// pale, high value = saturated) rather than a symmetric pairing — see chart
-// below.
-export function reverseRamp(ramp: NineStepRamp): NineStepRamp {
-  return {
-    100: ramp[900], 200: ramp[800], 300: ramp[700], 400: ramp[600],
-    500: ramp[500],
-    600: ramp[400], 700: ramp[300], 800: ramp[200], 900: ramp[100],
-  };
-}
+// Call sites pick two far-apart indices for an fg/bg pair (e.g. bg=900/fg=300).
+// So each mode gets its own ramp, ordered "100 = farthest from the ground".
+// This replaces v3's mechanical reverseRamp, which couldn't make muted text
+// pass 4.5:1 on both grounds.
+// Ink-hued greys. Light: 100 = ink ... 900 = the lightest fill.
+export const neutralLight: NineStepRamp = {
+  100: "#1d1c1e",
+  200: "#2e2d31",
+  300: "#45444a", // tone "secondary"
+  400: "#5c5b61",
+  500: "#6b6a70", // tone "muted": 5.3:1 on white
+  600: "#a3a2a8", // tone "faint": placeholders and decoration only
+  700: "#cfcfd4",
+  800: "#e8e8ec", // tracks, hairlines
+  900: "#f6f6f6", // surfaceMuted / chip fill
+};
 
-// Scales an "#rrggbb" hex toward black by `factor` (0..1 per channel) — used
-// to derive a light-mode-safe variant of a user-chosen accent that the
-// design import only defines once, dark-native. A mechanical darken, not an
-// OKLCH/CVD-validated color — see the dark accentOptions below for that bar.
-export function darken(hex: string, factor: number): string {
-  const n = parseInt(hex.slice(1), 16);
-  const r = Math.round(((n >> 16) & 255) * factor);
-  const g = Math.round(((n >> 8) & 255) * factor);
-  const b = Math.round((n & 255) * factor);
-  return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
-}
+// Dark: 100 = the lightest text ... 900 = just above the ground.
+export const neutralDark: NineStepRamp = {
+  100: "#f2f2f4",
+  200: "#e0e0e4",
+  300: "#c8c8ce",
+  400: "#a9a8af",
+  500: "#8e8d94", // muted: 6.0:1 on #121214
+  600: "#6e6d74",
+  700: "#4a4950",
+  800: "#333238",
+  900: "#232226",
+};
 
-// Mode-native semantic colors that aren't part of either 9-step ramp —
-// straight from the Nocturne.dc.html design import (txt/line/pos/neg/warn/acc).
-export const darkColors = {
-  text: "#f0f0f3",
-  divider: "rgba(255,255,255,.08)",
-  positive: "#4fbfa6",
-  negative: "#f0906b",
-  // "tight" budget status — validated separately from categorical slots so it
-  // never impersonates a chart series (see chart tokens below).
-  tight: "#e6bc5c",
-  defaultAccent: "#8b8bf0",
+// Brand blue ramp around #365FF8. Dark-native order (100 = palest),
+// mirrored for light so that bg=900/fg=300 stays a pale-fill/dark-fg pair.
+export const blueDark: NineStepRamp = {
+  100: "#eef1fe",
+  200: "#dce3fe",
+  300: "#b9c6fd",
+  400: "#93a8fc",
+  500: "#6e8bff",
+  600: "#4f6ff9",
+  700: "#365ff8",
+  800: "#2443b8",
+  900: "#1a2350",
+};
+
+export const blueLight: NineStepRamp = {
+  100: "#172a6e",
+  200: "#2443b8",
+  300: "#365ff8",
+  400: "#4f6ff9",
+  500: "#6e8bff",
+  600: "#93a8fc",
+  700: "#b9c6fd",
+  800: "#dce3fe",
+  900: "#eef1fe",
+};
+
+// Back-compat alias. Some call sites read the static ramp before a mode is known.
+export const neutral = neutralDark;
+export const accentRamp = blueDark;
+
+// Fixed brand roles, the same in both modes (lime always carries ink).
+export const brand = {
+  blue: "#365ff8",
+  ink: "#1d1c1e",
+  lime: "#d1fb58",
 } as const;
 
 export const lightColors = {
-  text: "#2a2b33",
-  divider: "rgba(42,43,51,.07)",
-  positive: "#2f9e8a",
-  negative: "#e8734a",
-  tight: "#d9a441",
-  defaultAccent: "#5b5bd6",
+  text: "#1d1c1e",
+  divider: "rgba(29,28,30,.08)",
+  positive: "#1f9d6b",
+  negative: "#e5603b",
+  tight: "#c98f1c",
+  accent: brand.blue,
+  onAccent: "#ffffff",
+  // Primary action fill (the ink pill). It inverts in dark mode so it stays the strongest element.
+  ink: brand.ink,
+  onInk: "#ffffff",
+  highlight: brand.lime,
+  onHighlight: brand.ink,
+  lavender: "#dad9f4",
+  lavenderStrong: "#b5b6fd",
+  tileTint: "#eef1fe",
+  surfaceMuted: "#f6f6f6",
 } as const;
 
-// Back-compat named export for call sites that need a color before a mode is
-// known (SettingsProvider's default config) — pinned to dark.
-export const colors = darkColors;
+export const darkColors = {
+  text: "#f2f2f4",
+  divider: "rgba(255,255,255,.08)",
+  positive: "#4fbf8f",
+  negative: "#f0805e",
+  tight: "#e6bc5c",
+  accent: "#6e8bff", // #365ff8 is only 3.35:1 on ink. This lighter step passes.
+  onAccent: "#0e0f14",
+  ink: "#f2f2f4",
+  onInk: "#1d1c1e",
+  highlight: brand.lime,
+  onHighlight: brand.ink,
+  lavender: "#33335a",
+  lavenderStrong: "#8c8ef0",
+  tileTint: "#22243a",
+  surfaceMuted: "#26252a",
+} as const;
 
-export type GroundPresetName = "Midnight" | "Deep indigo" | "Slate";
+// Back-compat named export, for call sites that need a color before a mode is known.
+export const colors = lightColors;
 
-// Dark-mode-only ground customization (3 variants) — light mode has a single
-// fixed ground per the design import, no equivalent picker. "Midnight" is
-// the import's own dark ground; the other two predate it and are untouched.
-export const groundPresets: Record<GroundPresetName, { bg: string; surface: string }> = {
-  Midnight: { bg: "#14151a", surface: "#1d1f26" },
-  "Deep indigo": { bg: "#191c3a", surface: "#262a4e" },
-  Slate: { bg: "#191b20", surface: "#26282f" },
-};
+export const lightGround = { bg: "#ffffff", surface: "#ffffff" } as const;
+export const darkGround = { bg: "#121214", surface: "#1d1c1e" } as const;
 
-export const lightGround = { bg: "#f6f5f3", surface: "#ffffff" } as const;
-
-export type CornerPresetName = "Rounded" | "Crisp";
-
-export const cornerPresets: Record<CornerPresetName, { lg: number; md: number; sm: number }> = {
-  Rounded: { lg: 16, md: 12, sm: 8 },
-  Crisp: { lg: 6, md: 4, sm: 2 },
-};
-
-// Fixed radii independent of the corner preset (per design spec).
 export const radius = {
-  pill: 22,
-  full: 9999, // avatars / FAB (50%)
+  lg: 24,
+  md: 16,
+  sm: 12,
+  pill: 9999,
+  full: 9999, // avatars, FAB, icon buttons
 } as const;
 
-// 4pt grid. Replaces the v1 0.70x scale (2.8/5.6/8.4/11.2/16.8/22.4), which
-// never contained the design's real values (16px screen padding, 14-15px
-// card padding, 16px gaps) and was used exactly once in the whole app.
+// 4pt grid.
 export const spacing = {
   0: 0,
   px: 1,
@@ -147,57 +157,52 @@ export const spacing = {
 
 export type SpacingKey = keyof typeof spacing;
 
-// Shadow-based elevation (design import's --sh / --floatsh), replacing v2's
-// hairline-edge-only rule — cards now carry a real ambient shadow in both
-// modes, heavier in light (needs more contrast against a near-white ground)
-// than dark. sm = card-level (--sh); md/lg both map to the one "floating"
-// tier (--floatsh) — nothing in the app currently needs a third distinct
-// level between them.
+// v4 is nearly flat: tinted fills do the separating. sm is a barely-there
+// lift for plain white cards on the white ground. md/lg are reserved for things that float
+// (tab bar, sheets, FAB).
 export const elevationDark = {
-  sm: { shadowColor: "#000000", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.4, shadowRadius: 3, elevation: 2, borderWidth: 0 },
-  md: { shadowColor: "#000000", shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.6, shadowRadius: 28, elevation: 12, borderWidth: 0 },
-  lg: { shadowColor: "#000000", shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.6, shadowRadius: 28, elevation: 12, borderWidth: 0 },
+  sm: { shadowColor: "#000000", shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0, shadowRadius: 0, elevation: 0, borderWidth: 0 },
+  md: { shadowColor: "#000000", shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.5, shadowRadius: 28, elevation: 12, borderWidth: 0 },
+  lg: { shadowColor: "#000000", shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.5, shadowRadius: 28, elevation: 12, borderWidth: 0 },
 } as const;
 
 export const elevationLight = {
-  sm: { shadowColor: "#1e202d", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 10, elevation: 2, borderWidth: 0 },
-  md: { shadowColor: "#1e202d", shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.18, shadowRadius: 28, elevation: 8, borderWidth: 0 },
-  lg: { shadowColor: "#1e202d", shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.18, shadowRadius: 28, elevation: 8, borderWidth: 0 },
+  sm: { shadowColor: "#1d1c1e", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.04, shadowRadius: 12, elevation: 1, borderWidth: 0 },
+  md: { shadowColor: "#1d1c1e", shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.12, shadowRadius: 28, elevation: 8, borderWidth: 0 },
+  lg: { shadowColor: "#1d1c1e", shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.12, shadowRadius: 28, elevation: 8, borderWidth: 0 },
 } as const;
 
+// Outfit, a free geometric stand-in for the reference's Gilroy (which is paid).
 export const fontFamily = {
-  regular: "NunitoSans_400Regular",
-  medium: "NunitoSans_600SemiBold",
-  semiBold: "NunitoSans_700Bold",
-  bold: "NunitoSans_800ExtraBold",
+  light: "Outfit_300Light",
+  regular: "Outfit_400Regular",
+  medium: "Outfit_500Medium",
+  semiBold: "Outfit_600SemiBold",
+  bold: "Outfit_700Bold",
 } as const;
 
-// Every role is a complete TextStyle — fontFamily + fontSize + lineHeight +
-// letterSpacing where it matters — so `<Text variant="body">` never needs a
-// second prop bolted on. Sizes/line-heights are unchanged from v2 (they
-// already track the design import closely); only the family per role moved,
-// toward the import's heavier headline weight.
+// The reference's signature: headlines are big and *regular* weight, not bold.
+// Weight is reserved for small labels that need it.
 export const type: Record<
-  "display" | "bigNumber" | "title" | "heading" | "cardTitle" | "bodyStrong" | "body" | "label" | "meta" | "caption" | "tabLabel",
+  "hero" | "display" | "bigNumber" | "title" | "heading" | "cardTitle" | "bodyStrong" | "body" | "label" | "meta" | "caption" | "tabLabel",
   TextStyle
 > = {
-  display: { fontFamily: fontFamily.bold, fontSize: 32, lineHeight: 36, letterSpacing: -0.02 * 32 },
-  bigNumber: { fontFamily: fontFamily.bold, fontSize: 27, lineHeight: 31, letterSpacing: -0.02 * 27 },
-  title: { fontFamily: fontFamily.bold, fontSize: 23, lineHeight: 26, letterSpacing: -0.015 * 23 },
-  heading: { fontFamily: fontFamily.bold, fontSize: 17, lineHeight: 22 },
-  cardTitle: { fontFamily: fontFamily.bold, fontSize: 15, lineHeight: 20 },
-  bodyStrong: { fontFamily: fontFamily.medium, fontSize: 14, lineHeight: 20 },
-  body: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20 },
+  hero: { fontFamily: fontFamily.regular, fontSize: 44, lineHeight: 50, letterSpacing: -0.03 * 44 },
+  display: { fontFamily: fontFamily.regular, fontSize: 32, lineHeight: 38, letterSpacing: -0.02 * 32 },
+  bigNumber: { fontFamily: fontFamily.regular, fontSize: 28, lineHeight: 34, letterSpacing: -0.02 * 28 },
+  title: { fontFamily: fontFamily.regular, fontSize: 24, lineHeight: 30, letterSpacing: -0.01 * 24 },
+  heading: { fontFamily: fontFamily.medium, fontSize: 18, lineHeight: 24 },
+  cardTitle: { fontFamily: fontFamily.medium, fontSize: 15, lineHeight: 20 },
+  bodyStrong: { fontFamily: fontFamily.medium, fontSize: 15, lineHeight: 21 },
+  body: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 21 },
   label: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18 },
   meta: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16 },
   caption: { fontFamily: fontFamily.regular, fontSize: 11, lineHeight: 14 },
-  tabLabel: { fontFamily: fontFamily.semiBold, fontSize: 10.5, lineHeight: 13 },
+  tabLabel: { fontFamily: fontFamily.medium, fontSize: 11, lineHeight: 14 },
 };
 
-// Tabular-figure variants for every role that renders an IDR amount, so
-// 7-digit Rupiah values don't jitter width on re-render (count-up, live
-// budget updates).
-const numericRoles = ["display", "bigNumber", "body", "bodyStrong", "label", "meta"] as const;
+// Tabular-figure variants for every role that renders an IDR amount.
+const numericRoles = ["hero", "display", "bigNumber", "title", "body", "bodyStrong", "label", "meta"] as const;
 export const numericType: Record<(typeof numericRoles)[number], TextStyle> = Object.fromEntries(
   numericRoles.map((role) => [role, { ...type[role], fontVariant: ["tabular-nums"] }]),
 ) as Record<(typeof numericRoles)[number], TextStyle>;
@@ -205,91 +210,50 @@ export const numericType: Record<(typeof numericRoles)[number], TextStyle> = Obj
 export const motion = {
   duration: {
     instant: 0,
+    press: 120,
     fast: 140,
+    chip: 180,
     base: 220,
     slow: 360,
     deliberate: 600,
   },
-  // Cubic-bezier control points (framework-agnostic — consumed by both
-  // Reanimated's Easing.bezier and RN Animated's Easing.bezier).
+  // Cubic-bezier control points (consumed by Reanimated's Easing.bezier / cubicBezier).
   easing: {
     standard: [0.4, 0, 0.2, 1],
     decelerate: [0, 0, 0.2, 1],
     accelerate: [0.4, 0, 1, 1],
-    // Stronger curves for UI motion: entering/exiting, on-screen movement,
-    // and the iOS sheet curve.
     out: [0.23, 1, 0.32, 1],
     inOut: [0.77, 0, 0.175, 1],
     sheet: [0.32, 0.72, 0, 1],
   },
   spring: { damping: 18, stiffness: 220, mass: 0.9 },
-  // ms delay per item for staggered list entrance; caps around 8 items.
   staggerStep: 40,
-  staggerCap: 8,
+  staggerCap: 6,
 } as const;
 
-// Chart palette — computed and validated (OKLCH lightness band, chroma
-// floor, Machado 2009 CVD deltaE, WCAG contrast) against all three dark
-// ground presets, not chosen by eye. See plan doc for the validator runs.
-// Left un-reversed and un-revalidated for the light ground added in v3 —
-// these are opaque fill swatches (bars, heatmap cells), not text needing
-// ground-contrast, so a pale-to-saturated ramp reads fine on either ground;
-// flagged here so a real contrast pass against the light ground is a known
-// follow-up rather than a silent gap.
-//
-// A 3+-slot categorical set is not achievable on Nocturne: the accent is
-// blue-violet, so every cyan/teal candidate collapses against it under
-// deuteranopia. Sequential (one hue, the accent ramp) is the workhorse;
-// categorical is capped at 2 slots.
-// Curated, contrast-validated (WCAG >= 4.5:1 on all 3 dark ground presets)
-// accent choices for the Settings screen. Deliberately excludes amber-ish
-// hues: the chart system's fixed categorical secondary is
-// chart.categoricalSecondary (#bd8a35) below, and an amber accent would
-// make the accent-vs-deductions pair in every budget chart indistinguishable.
-// Light-mode variants (used when Settings' mode toggle is "light") are
-// mechanically darkened via `darken()` in ThemeProvider, not independently
-// validated the way the dark hexes below are.
-export const accentOptions = [
-  { name: "Blurple", hex: "#8b8bf0" },
-  { name: "Rose", hex: "#d97a9c" },
-  { name: "Teal", hex: "#4fb7ab" },
-  { name: "Sky", hex: "#6fa8dc" },
-  { name: "Green", hex: "#7ab876" },
-] as const;
-
-// RGB-scale factor for deriving a light-mode accent from a dark-native hex —
-// matches the ratio between the design import's own light (#5b5bd6) and
-// dark (#8b8bf0) default accent.
-export const LIGHT_ACCENT_DARKEN_FACTOR = 0.65;
-
+// Chart palette. Sequential = the blue ramp (pale to saturated, the same in both
+// modes because it encodes magnitude). Categorical = blue + lavenderStrong.
+// Lime is allowed only as a highlight bar on an ink/blue track (1.19:1 on white).
 export const chart = {
-  // accentRamp 300->700, monotone lightness, single hue — passes the
-  // ordinal/sequential validator outright.
-  sequential: [accentRamp[300], accentRamp[400], accentRamp[500], accentRamp[600], accentRamp[700]] as const,
-  // second categorical slot (first slot is the dynamic accent, composed in
-  // ThemeProvider). CVD deltaE 23.4 deutan / 23.2 normal vs accent, >=3:1 on
-  // all three grounds.
-  categoricalSecondary: "#bd8a35",
-  track: neutral[800],
-  axis: neutral[800],
+  sequential: [blueDark[300], blueDark[400], blueDark[500], blueDark[600], blueDark[700]] as const,
+  categoricalSecondary: "#9a8cf0",
 } as const;
 
-// Colorful icon-tile tint pairs (bg + fg) from the design import's
-// t1bg/t1fg .. t5bg/t5fg — used for Quick Access / "My Day" style icon
-// tiles where the app wants a distinct hue per feature rather than the
-// single-accent monochrome tiles v2 used everywhere.
-export const tileDark = [
-  { bg: "#1e2a3d", fg: "#7fb3ef" },
-  { bg: "#282142", fg: "#a893fa" },
-  { bg: "#182f2b", fg: "#5cc7b0" },
-  { bg: "#331f19", fg: "#f0906b" },
-  { bg: "#332a13", fg: "#e6bc5c" },
-] as const;
+// Icon-tile fills. v4 replaces the 5 colorful hues with the reference's 3 fills
+// (tileTint, lavender, surfaceMuted) and an ink/blue glyph. There are still 5 entries
+// so the index-based callers keep working.
+export const tileLight: readonly TileTint[] = [
+  { bg: "#eef1fe", fg: "#365ff8" },
+  { bg: "#dad9f4", fg: "#1d1c1e" },
+  { bg: "#f6f6f6", fg: "#1d1c1e" },
+  { bg: "#eef1fe", fg: "#1d1c1e" },
+  { bg: "#dad9f4", fg: "#365ff8" },
+];
 
-export const tileLight = [
-  { bg: "#e8f0fe", fg: "#4a90e2" },
-  { bg: "#efe9fe", fg: "#7c5cf0" },
-  { bg: "#e6f7f2", fg: "#2f9e8a" },
-  { bg: "#fdece7", fg: "#e8734a" },
-  { bg: "#fdf3d7", fg: "#c9922c" },
-] as const;
+export const tileDark: readonly TileTint[] = [
+  { bg: "#22243a", fg: "#93a8fc" },
+  { bg: "#33335a", fg: "#f2f2f4" },
+  { bg: "#26252a", fg: "#f2f2f4" },
+  { bg: "#22243a", fg: "#f2f2f4" },
+  { bg: "#33335a", fg: "#93a8fc" },
+];

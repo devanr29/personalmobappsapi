@@ -1,22 +1,17 @@
-// Persists the theme config (accent/ground/corner) and user profile that
-// ThemeProvider's ThemeConfig always supported but nothing ever set —
-// wired up here via AsyncStorage so Settings changes survive app restarts
-// and propagate to every screen through the same context tree.
+// Persists the theme config (light/dark mode) and the user's name through AsyncStorage,
+// so Settings changes survive app restarts and reach every screen through
+// the same context tree.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { colors } from "./tokens";
-import type { ThemeConfig } from "./ThemeProvider";
+import { defaultThemeConfig, type ThemeConfig } from "./ThemeProvider";
 
-const THEME_CONFIG_KEY = "nocturne.themeConfig";
+// v4 key: the redesign starts everyone on the new light default. The v3 key
+// (accent/ground/corner) is left unread.
+const THEME_CONFIG_KEY = "nocturne.themeConfig.v4";
 const USER_NAME_KEY = "nocturne.userName";
 
-const DEFAULT_THEME_CONFIG: ThemeConfig = {
-  mode: "dark",
-  accent: colors.defaultAccent,
-  groundPreset: "Midnight",
-  cornerPreset: "Rounded",
-};
+const DEFAULT_THEME_CONFIG: ThemeConfig = defaultThemeConfig;
 
 const DEFAULT_USER_NAME = "Devan";
 
@@ -48,10 +43,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
           AsyncStorage.getItem(THEME_CONFIG_KEY),
           AsyncStorage.getItem(USER_NAME_KEY),
         ]);
-        // A config saved before v3 (real light mode) has no `mode` field —
-        // default it to "dark" explicitly so an upgrade never silently
-        // flips an existing dark-only user into light mode.
-        if (storedConfig) setThemeConfigState({ mode: "dark", ...JSON.parse(storedConfig) });
+        if (storedConfig) {
+          const mode = JSON.parse(storedConfig)?.mode;
+          if (mode === "light" || mode === "dark") setThemeConfigState({ mode });
+        }
         if (storedName) setUserNameState(storedName);
       } catch {
         // Corrupt or unavailable storage — fall back to defaults silently;
