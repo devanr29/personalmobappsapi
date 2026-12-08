@@ -25,10 +25,10 @@ export function IconBadge({ IconComponent, tone = "neutral", size = DEFAULT_SIZE
           ? theme.status.short
           : tone === "tight"
             ? theme.status.tight
-            : theme.colors.neutral[300];
-  // Neutral stays a flat surface tint; every other tone gets a translucent
-  // wash of its own foreground color so the badge and icon read as one hue.
-  const bg = tone === "neutral" ? theme.colors.neutral[800] : `${fg}26`;
+            : theme.colors.text;
+  // Neutral and accent use the v4 fills. Status tones get a translucent wash of
+  // their own color so the badge and icon read as one hue.
+  const bg = tone === "neutral" ? theme.colors.surfaceMuted : tone === "accent" ? theme.colors.tileTint : `${fg}22`;
 
   return (
     <Box radius="full" bg={bg} align="center" justify="center" style={{ width: size, height: size }}>

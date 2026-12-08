@@ -9,8 +9,9 @@ export type FABProps = {
   accessibilityLabel: string;
 };
 
-const SIZE = 42;
+const SIZE = 56;
 
+/** Lime action circle, bottom-right within thumb reach. */
 export function FAB({ IconComponent, onPress, accessibilityLabel }: FABProps) {
   const theme = useTheme();
 
@@ -21,18 +22,18 @@ export function FAB({ IconComponent, onPress, accessibilityLabel }: FABProps) {
       accessibilityLabel={accessibilityLabel}
       style={{
         position: "absolute",
-        right: theme.spacing[4],
-        bottom: theme.spacing[4],
+        right: theme.spacing[5],
+        bottom: theme.spacing[5],
         width: SIZE,
         height: SIZE,
         borderRadius: theme.radius.full,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: theme.colors.accent,
+        backgroundColor: theme.colors.highlight,
         ...theme.elevation.md,
       }}
     >
-      <IconComponent size={20} weight="fill" color={theme.colors.bg} />
+      <IconComponent size={24} weight="bold" color={theme.colors.onHighlight} />
     </PressableScale>
   );
 }

@@ -1,36 +1,35 @@
-import { Box, Text, type Tone } from "@/theme/primitives";
+import { Box, Text } from "@/theme/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
 
-export type TagVariant = "solid" | "accent" | "outline";
+export type TagVariant = "solid" | "accent" | "outline" | "highlight";
 
 export type TagProps = {
   label: string;
   variant?: TagVariant;
 };
 
+/** Small non-interactive pill label (status, "Now", "All day"). Use Chip for anything tappable. */
 export function Tag({ label, variant = "solid" }: TagProps) {
   const theme = useTheme();
+  const c = theme.colors;
 
-  const variants: Record<TagVariant, { bg: string; borderColor?: string; tone: Tone }> = {
-    solid: { bg: theme.colors.neutral[800], tone: "secondary" },
-    accent: { bg: theme.colors.accentRamp[900], borderColor: theme.colors.accentRamp[800], tone: "accent" },
-    outline: { bg: "transparent", borderColor: theme.colors.neutral[700], tone: "secondary" },
+  const variants: Record<TagVariant, { bg: string; fg: string; borderColor?: string }> = {
+    solid: { bg: c.surfaceMuted, fg: c.neutral[300] },
+    accent: { bg: c.tileTint, fg: c.accent },
+    outline: { bg: "transparent", fg: c.neutral[300], borderColor: c.neutral[800] },
+    highlight: { bg: c.highlight, fg: c.onHighlight },
   };
-  const variantStyle = variants[variant];
+  const v = variants[variant];
 
   return (
     <Box
-      py={1}
+      py={0.5}
       px={2}
-      radius="md"
-      bg={variantStyle.bg}
-      style={{
-        alignSelf: "flex-start",
-        borderWidth: variantStyle.borderColor ? 1 : 0,
-        borderColor: variantStyle.borderColor,
-      }}
+      radius="pill"
+      bg={v.bg}
+      style={{ alignSelf: "flex-start", borderWidth: v.borderColor ? 1 : 0, borderColor: v.borderColor }}
     >
-      <Text variant="caption" tone={variantStyle.tone} style={{ fontFamily: theme.fontFamily.medium }}>
+      <Text variant="caption" style={{ color: v.fg, fontFamily: theme.fontFamily.medium }}>
         {label}
       </Text>
     </Box>

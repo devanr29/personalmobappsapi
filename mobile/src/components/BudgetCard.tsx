@@ -22,7 +22,7 @@ export function BudgetCard({ data, onSetup }: BudgetCardProps) {
       <Card>
         <Stack gap={3}>
           <HStack align="center" gap={3}>
-            <Box radius="md" bg={theme.tile[2].bg} align="center" justify="center" style={{ width: 32, height: 32 }}>
+            <Box radius="full" bg={theme.tile[2].bg} align="center" justify="center" style={{ width: 32, height: 32 }}>
             <Wallet size={16} color={theme.tile[2].fg} />
           </Box>
             <Text variant="label" tone="secondary" style={{ flex: 1 }}>
@@ -50,7 +50,7 @@ export function BudgetCard({ data, onSetup }: BudgetCardProps) {
     <Card>
       <Stack gap={3}>
         <HStack align="center" gap={3}>
-          <Box radius="md" bg={theme.tile[2].bg} align="center" justify="center" style={{ width: 32, height: 32 }}>
+          <Box radius="full" bg={theme.tile[2].bg} align="center" justify="center" style={{ width: 32, height: 32 }}>
             <Wallet size={16} color={theme.tile[2].fg} />
           </Box>
           <Text variant="label" tone="secondary" style={{ flex: 1 }}>

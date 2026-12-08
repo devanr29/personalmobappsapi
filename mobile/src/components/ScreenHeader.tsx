@@ -1,38 +1,38 @@
 import { useRouter } from "expo-router";
 import { CaretLeft } from "phosphor-react-native";
-import { Pressable } from "react-native";
+import type { ReactNode } from "react";
+import { View } from "react-native";
 import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 
-import { GlassSurface } from "@/components/GlassSurface";
+import { IconButton } from "@/components/IconButton";
 import { HStack, Text } from "@/theme/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
 
 export type ScreenHeaderProps = {
   title: string;
-  /**
-   * Reanimated scroll offset from the owning screen. When provided, the
-   * bottom hairline fades in as content passes under the header instead of
-   * always being visible — the glass surface itself never animates opacity
-   * (see GlassSurface caveat).
-   */
+  /** Reanimated scroll offset from the owning screen. The bottom hairline fades in as content scrolls under it. */
   scrollY?: SharedValue<number>;
+  /** Right-side actions (IconButtons). */
+  right?: ReactNode;
 };
 
-export function ScreenHeader({ title, scrollY }: ScreenHeaderProps) {
+/** Pushed-screen header: an outline back circle, a regular-weight title, optional actions. */
+export function ScreenHeader({ title, scrollY, right }: ScreenHeaderProps) {
   const theme = useTheme();
   const router = useRouter();
 
   const dividerStyle = useAnimatedStyle(() => ({
-    opacity: scrollY ? Math.min(1, Math.max(0, scrollY.value / 24)) : 1,
+    opacity: scrollY ? Math.min(1, Math.max(0, scrollY.value / 24)) : 0,
   }));
 
   return (
-    <GlassSurface style={{ borderBottomWidth: 0 }}>
-      <HStack align="center" gap={2} px={4} py={3}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={8}>
-          <CaretLeft size={20} color={theme.colors.text} />
-        </Pressable>
-        <Text variant="cardTitle">{title}</Text>
+    <View style={{ backgroundColor: theme.colors.bg }}>
+      <HStack align="center" gap={3} px={5} py={3}>
+        <IconButton IconComponent={CaretLeft} accessibilityLabel="Go back" onPress={() => router.back()} />
+        <Text variant="heading" accessibilityRole="header" numberOfLines={1} style={{ flex: 1 }}>
+          {title}
+        </Text>
+        {right ? <HStack gap={2}>{right}</HStack> : null}
       </HStack>
       <Animated.View
         style={[
@@ -40,6 +40,6 @@ export function ScreenHeader({ title, scrollY }: ScreenHeaderProps) {
           dividerStyle,
         ]}
       />
-    </GlassSurface>
+    </View>
   );
 }

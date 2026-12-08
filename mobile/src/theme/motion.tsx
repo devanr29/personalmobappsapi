@@ -135,14 +135,27 @@ export interface PressableScaleProps extends PressableProps {
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
   scaleTo?: number;
+  /** Opt-in haptic, fired on press-in. v4 rule: one haptic per *commit* (a selection
+   *  change, a completed action), never on every press. */
+  haptic?: "selection" | "light";
+}
+
+/** Fires a haptic and swallows the error (devices without haptics reject). */
+export function fireHaptic(kind: "selection" | "light" | "success" | "error") {
+  const p =
+    kind === "selection"
+      ? Haptics.selectionAsync()
+      : kind === "light"
+        ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+        : Haptics.notificationAsync(kind === "success" ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error);
+  p.catch(() => {});
 }
 
 /**
  * Drop-in replacement for RN's `Pressable` that adds the standard 0.97
- * press-scale feedback plus a light haptic tap — the default way to write
- * anything pressable in this app.
+ * press-scale feedback. This is the default way to write anything pressable in this app.
  */
-export function PressableScale({ children, style, scaleTo, disabled, onPressIn, onPressOut, ...rest }: PressableScaleProps) {
+export function PressableScale({ children, style, scaleTo, disabled, haptic, onPressIn, onPressOut, ...rest }: PressableScaleProps) {
   const { style: animatedStyle, onPressIn: startPress, onPressOut: endPress } = usePressScale(scaleTo);
 
   return (
@@ -150,9 +163,7 @@ export function PressableScale({ children, style, scaleTo, disabled, onPressIn, 
       disabled={disabled}
       onPressIn={(e) => {
         startPress();
-        if (!disabled) {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-        }
+        if (!disabled && haptic) fireHaptic(haptic);
         onPressIn?.(e);
       }}
       onPressOut={(e) => {

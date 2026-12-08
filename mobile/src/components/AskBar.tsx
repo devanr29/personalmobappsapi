@@ -1,4 +1,4 @@
-import { Microphone, Sparkle } from "phosphor-react-native";
+import { Sparkle } from "phosphor-react-native";
 
 import { PressableScale } from "@/theme/motion";
 import { HStack, Text } from "@/theme/primitives";
@@ -9,25 +9,17 @@ export type AskBarProps = {
   label?: string;
 };
 
-export function AskBar({ onPress, label = "Ask your assistant anything…" }: AskBarProps) {
+/** The reference's full-width ink CTA pill ("+ Create new task"), used as the entry to chat. */
+export function AskBar({ onPress, label = "Ask Nocturne" }: AskBarProps) {
   const theme = useTheme();
 
   return (
     <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
-      <HStack
-        align="center"
-        gap={3}
-        py={3}
-        px={4}
-        radius="lg"
-        bg={theme.colors.surface}
-        elevationLevel="sm"
-      >
-        <Sparkle size={18} weight="fill" color={theme.colors.accent} />
-        <Text variant="body" tone="muted" style={{ flex: 1 }}>
+      <HStack align="center" justify="center" gap={2} radius="pill" bg={theme.colors.ink} style={{ minHeight: 52 }}>
+        <Sparkle size={18} weight="fill" color={theme.colors.highlight} />
+        <Text variant="bodyStrong" style={{ color: theme.colors.onInk }}>
           {label}
         </Text>
-        <Microphone size={18} color={theme.colors.neutral[400]} />
       </HStack>
     </PressableScale>
   );

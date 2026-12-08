@@ -16,7 +16,7 @@ export function ErrorState({ message, onRetry }: ErrorStateProps) {
         {message}
       </Text>
       <PressableScale onPress={onRetry} accessibilityRole="button" accessibilityLabel="Retry loading">
-        <Box py={2} px={4} radius="pill" bg={theme.colors.surface}>
+        <Box py={2} px={4} radius="pill" bg={theme.colors.surfaceMuted}>
           <Text variant="label" tone="accent">
             Try again
           </Text>

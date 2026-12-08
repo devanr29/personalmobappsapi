@@ -19,7 +19,7 @@ export function ReminderStrip({ title, timeLabel, onPress }: ReminderStripProps)
         align="center"
         gap={3}
         p={4}
-        radius="md"
+        radius="lg"
         bg={theme.colors.accentRamp[900]}
         style={{ borderWidth: 1, borderColor: theme.colors.accentRamp[800] }}
       >

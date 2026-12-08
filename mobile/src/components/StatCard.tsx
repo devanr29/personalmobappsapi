@@ -1,44 +1,53 @@
-import type { Icon } from "phosphor-react-native";
+import { ArrowUpRight, type Icon } from "phosphor-react-native";
 import type { ReactNode } from "react";
 
-import { Card } from "./Card";
+import { Card, type CardVariant } from "./Card";
+import { IconButton } from "./IconButton";
 import { Box, HStack, Stack, Text, type Tone } from "@/theme/primitives";
 import type { Theme } from "@/theme/ThemeProvider";
 import { useTheme } from "@/theme/ThemeProvider";
 
 export type StatCardProps = {
-  IconComponent: Icon;
+  IconComponent?: Icon;
   value: string;
   valueVariant?: keyof Theme["type"];
   valueTone?: Tone;
   label: string;
-  /** Optional chart slot (Meter/Sparkline) — the stat-tile contract's "trend". */
+  /** Optional chart slot (Meter/Sparkline). */
   trend?: ReactNode;
-  /** Which of the 5 design-import tile hues (theme.tile) tints the icon badge. */
+  /** Kept for API compatibility: an index into theme.tile that picks the fill. */
   tileIndex?: number;
+  /** Fill. Defaults to tint, or follows tileIndex when given. */
+  variant?: CardVariant;
+  /** Shows the reference's lime corner arrow, and makes the tile pressable. */
+  onPress?: () => void;
 };
 
-export function StatCard({ IconComponent, value, valueVariant = "title", valueTone = "primary", label, trend, tileIndex }: StatCardProps) {
+const TILE_VARIANTS: CardVariant[] = ["tint", "lavender", "plain"];
+
+/** The reference's stat tile: a muted label up top, a big regular-weight number,
+ *  an optional icon or arrow in the corner. */
+export function StatCard({ IconComponent, value, valueVariant = "bigNumber", valueTone = "primary", label, trend, tileIndex, variant, onPress }: StatCardProps) {
   const theme = useTheme();
-  const tint = tileIndex !== undefined ? theme.tile[tileIndex % theme.tile.length] : null;
+  const resolved = variant ?? (tileIndex !== undefined ? TILE_VARIANTS[tileIndex % TILE_VARIANTS.length] : "tint");
 
   return (
-    <Card style={{ flex: 1 }}>
-      <Stack gap={2}>
-        <HStack align="center" justify="space-between">
-          {tint ? (
-            <Box radius="md" bg={tint.bg} align="center" justify="center" style={{ width: 36, height: 36 }}>
-              <IconComponent size={18} color={tint.fg} />
-            </Box>
-          ) : (
-            <IconComponent size={20} color={theme.colors.accent} />
-          )}
-          <Text variant={valueVariant} tone={valueTone} numeric>
-            {value}
+    <Card variant={resolved} style={{ flex: 1 }}>
+      <Stack gap={3}>
+        <HStack align="flex-start" justify="space-between" gap={2}>
+          <Text variant="label" tone="muted" style={{ flex: 1 }}>
+            {label}
           </Text>
+          {onPress ? (
+            <IconButton IconComponent={ArrowUpRight} accessibilityLabel={`Open ${label}`} onPress={onPress} variant="highlight" size={28} />
+          ) : IconComponent ? (
+            <Box radius="full" bg={theme.colors.surface} align="center" justify="center" style={{ width: 28, height: 28 }}>
+              <IconComponent size={15} color={theme.colors.text} />
+            </Box>
+          ) : null}
         </HStack>
-        <Text variant="meta" tone="muted">
-          {label}
+        <Text variant={valueVariant} tone={valueTone} numeric numberOfLines={1} adjustsFontSizeToFit>
+          {value}
         </Text>
         {trend}
       </Stack>

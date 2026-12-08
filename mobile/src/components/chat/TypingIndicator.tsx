@@ -26,8 +26,7 @@ export function TypingIndicator() {
       gap={1.5}
       py={3}
       px={4}
-      bg={theme.colors.surface}
-      elevationLevel="sm"
+      bg={theme.colors.surfaceMuted}
       style={{
         alignSelf: "flex-start",
         borderTopLeftRadius: theme.radius.lg,

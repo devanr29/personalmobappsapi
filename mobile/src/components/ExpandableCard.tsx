@@ -33,11 +33,11 @@ export function ExpandableCard({ header, children, defaultExpanded = false, acce
   return (
     <Animated.View
       layout={disclosure.layoutTransition}
-      style={{ borderRadius: theme.radius.md, backgroundColor: theme.colors.surface, ...theme.elevation.sm }}
+      style={{ borderRadius: theme.radius.lg, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.divider }}
     >
       <Animated.View
         layout={disclosure.layoutTransition}
-        style={{ borderRadius: theme.radius.md, overflow: "hidden", padding: theme.spacing[4], gap: theme.spacing[3] }}
+        style={{ borderRadius: theme.radius.lg, overflow: "hidden", padding: theme.spacing[4], gap: theme.spacing[3] }}
       >
         <PressableScale
           onPress={() => setExpanded((e) => !e)}

@@ -15,7 +15,7 @@ export function SearchBar({ value, onChangeText, onSubmit, placeholder }: Search
   const theme = useTheme();
 
   return (
-    <HStack align="center" gap={2} py={2} px={4} radius="pill" bg={theme.colors.surface}>
+    <HStack align="center" gap={2} py={2} px={4} radius="pill" bg={theme.colors.surfaceMuted} style={{ minHeight: 48 }}>
       <MagnifyingGlass size={16} color={theme.colors.neutral[500]} />
       <TextInput
         value={value}

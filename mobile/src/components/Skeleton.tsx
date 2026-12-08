@@ -11,7 +11,7 @@ export type SkeletonProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-export function Skeleton({ height, width = "100%", radius = 8, style }: SkeletonProps) {
+export function Skeleton({ height, width = "100%", radius = 12, style }: SkeletonProps) {
   const theme = useTheme();
   const opacity = useSharedValue(0.4);
 
@@ -25,7 +25,7 @@ export function Skeleton({ height, width = "100%", radius = 8, style }: Skeleton
   return (
     <Animated.View
       style={[
-        { height, width, borderRadius: radius, backgroundColor: theme.colors.surface },
+        { height, width, borderRadius: radius, backgroundColor: theme.colors.surfaceMuted },
         animatedStyle,
         style,
       ]}

@@ -8,8 +8,7 @@ export type ShortcutTileProps = {
   IconComponent: Icon;
   label: string;
   onPress?: () => void;
-  /** Which of the 5 design-import tile hues (theme.tile) tints this icon —
-   * omit for the plain surface/accent treatment used outside Quick Access. */
+  /** Index into theme.tile (the v4 fills). Omit it for the plain grey tile. */
   tileIndex?: number;
 };
 
@@ -26,16 +25,15 @@ export function ShortcutTile({ IconComponent, label, onPress, tileIndex }: Short
     >
       <Stack gap={2} align="center" style={{ width: "100%" }}>
         <Box
-          radius="md"
-          bg={tint ? tint.bg : theme.colors.surface}
-          elevationLevel={tint ? undefined : "sm"}
+          radius="lg"
+          bg={tint ? tint.bg : theme.colors.surfaceMuted}
           align="center"
           justify="center"
-          style={{ width: "100%", aspectRatio: 1 }}
+          style={{ width: "100%", aspectRatio: 1, borderCurve: "continuous" }}
         >
-          <IconComponent size={22} color={tint ? tint.fg : theme.colors.accent} />
+          <IconComponent size={24} color={tint ? tint.fg : theme.colors.text} />
         </Box>
-        <Text variant="caption" tone="muted">
+        <Text variant="meta" tone="secondary">
           {label}
         </Text>
       </Stack>
