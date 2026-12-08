@@ -127,7 +127,10 @@ def ask():
         return err("VALIDATION_ERROR", "question is required.", 400)
     if len(question) > _MAX_QUESTION_CHARS:
         return err("VALIDATION_ERROR", f"question must be at most {_MAX_QUESTION_CHARS} characters.", 400)
-    return ok(ai_qa.answer(question.strip()))
+    chat_id = body.get("chatId")
+    if chat_id is not None and (isinstance(chat_id, bool) or not isinstance(chat_id, int)):
+        return err("VALIDATION_ERROR", "chatId must be an integer.", 400)
+    return ok(ai_qa.answer(question.strip(), chat_id=chat_id, converse=body.get("converse") is True or chat_id is not None))
 
 
 _MAX_CATEGORY_MONTHS = 24

@@ -56,8 +56,17 @@ Rules:
 - If the data can't answer the question, say what it does show.
 - When a question involves assumptions (e.g. whether today counts), state the one you used.
 - Always reply in English, even when the question or the data (category names, notes)
-  is in Indonesian. 1 to 4 short sentences, warm and direct,
-  no preamble, no markdown headings."""
+  is in Indonesian. 1 to 4 short sentences (up to 6 for advice), warm and direct,
+  no preamble, no markdown headings.
+
+You are also their financial advisor. For questions about habits, saving, debt or investing,
+look at the financial profile, forecast, advice and period review before answering, and give
+one or two concrete next steps. Priorities, in order: avoid a shortfall before payday, build the
+emergency fund, pay off debt above 15% a year, then invest. For investing, name product types
+and percentages only (deposito, money market/RDPU, SBN retail, bond or index funds, gold),
+never specific stocks, funds or apps, and say it is general guidance, not licensed advice.
+This conversation may continue: earlier turns are context, and figures already given in it
+may be quoted again."""
 
 # Appended to the question itself: a system-prompt rule alone loses to an
 # Indonesian question.
@@ -339,6 +348,43 @@ def tool_get_wallets(ctx):
     ]}
 
 
+def tool_get_financial_profile(ctx):
+    from features.budget.serializers import camel_profile
+    profile = camel_profile(repo.get_profile())
+    profile["note"] = "Filled in by the user; null fields are unknown, not zero."
+    return profile
+
+
+def tool_get_forecast(ctx):
+    ins = ctx.insights
+    return {
+        "period": {k: ins["period"][k] for k in ("label", "endDate", "daysLeft")},
+        **ins["forecast"],
+        "notes": [
+            "dailyRate is the expected everyday spending per day: a blend of the last 7 days (rates.recent), "
+            "this period (rates.period) and past periods (rates.usual). Bills and fixed costs are excluded; "
+            "they are already in the projected balances.",
+            "projectedEndBalance is the money expected to be left at payday; Low/High use the highest/lowest rate.",
+            "savingsRate is the share of monthly income not spent this period (null without an income in the profile).",
+        ],
+    }
+
+
+def tool_get_advice(ctx):
+    from features.budget import advice
+    from features.budget.serializers import camel_advice
+    return {"items": [camel_advice(a, advice.progress(a)) for a in repo.list_advice(limit=20)],
+            "note": "status: open (not decided yet), accepted (being tracked), done, missed, dismissed, expired."}
+
+
+def tool_get_period_review(ctx):
+    from features.budget.serializers import camel_review
+    review = repo.latest_review()
+    if review is None:
+        return {"review": None, "note": "No pay period has been reviewed yet."}
+    return {"review": camel_review(review)}
+
+
 def tool_calculate(ctx, expression=""):
     return {"expression": expression, "result": calculate(expression)}
 
@@ -386,6 +432,30 @@ TOOLS = {
     "get_bills": (tool_get_bills, "All active fixed bills and whether each is paid this period.", {}),
     "get_goals": (tool_get_goals, "Savings goals with target and amount saved.", {}),
     "get_wallets": (tool_get_wallets, "Wallet/account balances and whether each counts as spendable.", {}),
+    "get_financial_profile": (
+        tool_get_financial_profile,
+        "The user's own financial profile: monthly income, emergency fund target and wallet, risk tolerance, "
+        "debts (balance, yearly interest, minimum payment) and investments by type. Use for any advice question.",
+        {},
+    ),
+    "get_forecast": (
+        tool_get_forecast,
+        "Payday forecast: expected everyday spending per day, projected balance at payday with a low/high "
+        "range, projected period spend and savings rate.",
+        {},
+    ),
+    "get_advice": (
+        tool_get_advice,
+        "The advisor's suggestions so far (spending caps, emergency fund, debt, investing), their status "
+        "and live progress.",
+        {},
+    ),
+    "get_period_review": (
+        tool_get_period_review,
+        "The latest end-of-period review: health metrics, biggest category changes vs usual, advice results "
+        "and the proposed next-period budgets.",
+        {},
+    ),
     "calculate": (
         tool_calculate,
         "Exact arithmetic. Use it for EVERY derived number. Supports + - * / // % ** parentheses "
@@ -477,8 +547,31 @@ def _summary(name, args, result):
     return f"Looked up {name}({shown})"
 
 
-def _result(reply, trace, model):
+_HISTORY_TURNS = 6  # messages replayed as text when a conversation can't resume its session
+
+
+def _with_history(question, chat):
+    """The question with the conversation so far prepended, for a model
+    that can't resume it (Gemini, or a Claude session that's gone)."""
+    turns = (chat or {}).get("messages", [])[-_HISTORY_TURNS:]
+    if not turns:
+        return question
+    lines = "\n".join(f"{'User' if m['role'] == 'user' else 'You'}: {m['text']}" for m in turns)
+    return f"Earlier in this conversation:\n{lines}\n\nNew question: {question}"
+
+
+def _seed(question, chat):
+    """Grounding sets: the question's figures plus everything the
+    conversation has already shown."""
+    money, pct = set((chat or {}).get("money", ())), set((chat or {}).get("pct", ()))
+    _question_numbers(question, money, pct)
+    return money, pct
+
+
+def _result(reply, trace, model, money=None, pct=None, session_id=None):
     return {
+        # Popped by qa.answer to update the conversation; never sent to the client.
+        "_chat": {"session_id": session_id, "money": money or set(), "pct": pct or set()},
         "answer": reply,
         "query": {"query": "agent", "category": None, "amount": None},
         "facts": [{"key": f"tool:{i}:{t['name']}", "text": t["summary"]}
@@ -489,14 +582,15 @@ def _result(reply, trace, model):
     }
 
 
-def answer(question: str, view=None):
-    """{answer, query, facts, tools, source: 'ai'}, or None when neither
-    agent produced a grounded answer (caller falls back)."""
+def answer(question: str, view=None, chat=None):
+    """{answer, query, facts, tools, source: 'ai', _chat}, or None when
+    neither agent produced a grounded answer (caller falls back). chat:
+    {session_id, messages, money, pct} of an ongoing conversation."""
     if claude_cli.available():
-        result = _answer_claude(question)
+        result = _answer_claude(question, chat)
         if result:
             return result
-    return _answer_gemini(question, view)
+    return _answer_gemini(question, view, chat)
 
 
 def _absorb(run, trace, money, pct):
@@ -513,33 +607,45 @@ def _absorb(run, trace, money, pct):
         trace.append({"name": name, "args": call.input, "summary": _summary(name, call.input, result)})
 
 
-def _answer_claude(question: str):
+def _answer_claude(question: str, chat=None):
     """The Claude agent: one run, plus one resumed correction round when
-    the reply quotes figures no tool returned. None on failure."""
+    the reply quotes figures no tool returned. A conversation resumes its
+    session; if that session is gone, it starts over with the history as
+    text. None on failure."""
     system = _SYSTEM_PROMPT.format(today=now_jkt().strftime("%A %Y-%m-%d"))
     servers = {"budget": {"command": sys.executable, "args": [_MCP_SERVER]}}
     allowed = [_MCP_PREFIX + name for name in TOOLS]
-    money, pct = set(), set()
-    _question_numbers(question, money, pct)
+    money, pct = _seed(question, chat)
     trace = []
     started = time.monotonic()
-    prompt, session = question + _ENGLISH, None
+    session = (chat or {}).get("session_id")
+    prompt = question + _ENGLISH if session else _with_history(question, chat) + _ENGLISH
     try:
         for attempt in range(2):
             remaining = CLAUDE_TIMEOUT_SECONDS - (time.monotonic() - started)
             if remaining < 5:
                 logger.warning("budget agent (claude): deadline reached")
                 return None
-            run = claude_cli.run(prompt, model=MODEL_CLAUDE_AGENT, system_prompt=system,
-                                 mcp_servers=servers, allowed_tools=allowed, resume=session,
-                                 persist=True, timeout=remaining, cwd=tempfile.gettempdir(),
-                                 feature="budget_ask")
+            try:
+                run = claude_cli.run(prompt, model=MODEL_CLAUDE_AGENT, system_prompt=system,
+                                     mcp_servers=servers, allowed_tools=allowed, resume=session,
+                                     persist=True, timeout=remaining, cwd=tempfile.gettempdir(),
+                                     feature="budget_ask")
+            except claude_cli.ClaudeError:
+                if attempt or not (chat or {}).get("session_id"):
+                    raise
+                logger.warning("budget agent (claude): session gone, replaying the conversation")
+                session, prompt = None, _with_history(question, chat) + _ENGLISH
+                run = claude_cli.run(prompt, model=MODEL_CLAUDE_AGENT, system_prompt=system,
+                                     mcp_servers=servers, allowed_tools=allowed, resume=None,
+                                     persist=True, timeout=remaining, cwd=tempfile.gettempdir(),
+                                     feature="budget_ask")
             _absorb(run, trace, money, pct)
             if not run.text:
                 return None
             prompt = _problem(run.text, money, pct)
             if prompt is None:
-                return _result(run.text, trace, f"claude:{MODEL_CLAUDE_AGENT}")
+                return _result(run.text, trace, f"claude:{MODEL_CLAUDE_AGENT}", money, pct, run.session_id)
             session = run.session_id
             if not session:
                 return None
@@ -548,7 +654,7 @@ def _answer_claude(question: str):
     return None
 
 
-def _answer_gemini(question: str, view=None):
+def _answer_gemini(question: str, view=None, chat=None):
     """The Gemini agent loop."""
     ctx = _Context(view)
     config = types.GenerateContentConfig(
@@ -558,9 +664,8 @@ def _answer_gemini(question: str, view=None):
         thinking_config=types.ThinkingConfig(thinking_level="low"),
         temperature=0.2,
     )
-    contents = [types.Content(role="user", parts=[types.Part.from_text(text=question + _ENGLISH)])]
-    money, pct = set(), set()
-    _question_numbers(question, money, pct)
+    contents = [types.Content(role="user", parts=[types.Part.from_text(text=_with_history(question, chat) + _ENGLISH)])]
+    money, pct = _seed(question, chat)
     trace = []
     corrected = False
     started = time.monotonic()
@@ -591,7 +696,7 @@ def _answer_gemini(question: str, view=None):
                     return None
                 correction = _problem(reply, money, pct)
                 if correction is None:
-                    return _result(reply, trace, model)
+                    return _result(reply, trace, model, money, pct)
                 if corrected:
                     return None
                 corrected = True

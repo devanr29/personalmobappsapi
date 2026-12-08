@@ -146,7 +146,7 @@ def test_claude_still_ungrounded_falls_back_to_gemini(env, monkeypatch, claude_o
         claude_cli.ClaudeRun("Rp 654.321 left.", "s1", []),
     ))
     gemini = []
-    monkeypatch.setattr(agent, "_answer_gemini", lambda q, view=None: gemini.append(q))
+    monkeypatch.setattr(agent, "_answer_gemini", lambda q, view=None, chat=None: gemini.append(q))
     assert agent.answer("how much is left?") is None
     assert gemini == ["how much is left?"]
 
@@ -228,3 +228,49 @@ def test_indonesian_reply_gets_rewritten_in_english(env, monkeypatch, claude_on)
     result = env["agent"].answer("berapa sisa budget makan ku?")
     assert result["answer"] == "You've spent Rp 250.000 on food."
     assert model.calls[1]["resume"] == "s1" and "English" in model.calls[1]["prompt"]
+
+
+# ================================================================
+# conversations
+# ================================================================
+def test_follow_up_resumes_the_session_and_may_quote_earlier_figures(env, monkeypatch, claude_on):
+    _seed(env)
+    repo = env["repo"]
+    model = _Claude(
+        claude_cli.ClaudeRun("Food is at Rp 250.000.", "s1", [_tool("get_category_spend", {}, {"food": 250_000})]),
+        claude_cli.ClaudeRun("Yes: that Rp 250.000 is your biggest category.", "s1", []),
+    )
+    monkeypatch.setattr(claude_cli, "run", model)
+
+    first = env["qa"].answer("how much on food?", converse=True)
+    second = env["qa"].answer("is that a lot?", chat_id=first["chatId"], converse=True)
+    assert second["answer"] == "Yes: that Rp 250.000 is your biggest category."
+    assert second["chatId"] == first["chatId"] and "_chat" not in second
+    assert model.calls[0]["resume"] is None and model.calls[1]["resume"] == "s1"
+    assert model.calls[1]["prompt"].startswith("is that a lot?")
+    chat = repo.get_chat(first["chatId"])
+    assert [m["role"] for m in chat["messages"]] == ["user", "assistant", "user", "assistant"]
+
+
+def test_lost_session_replays_the_conversation(env, monkeypatch, claude_on):
+    _seed(env)
+    chat = {"session_id": "gone", "money": {250_000}, "pct": set(),
+            "messages": [{"role": "user", "text": "food?"}, {"role": "assistant", "text": "Rp 250.000 on food."}]}
+    model = _Claude(claude_cli.ClaudeError("No conversation found"),
+                    claude_cli.ClaudeRun("Still Rp 250.000.", "s2", []))
+    monkeypatch.setattr(claude_cli, "run", model)
+
+    result = env["agent"].answer("and now?", chat=chat)
+    assert result["answer"] == "Still Rp 250.000." and result["_chat"]["session_id"] == "s2"
+    assert model.calls[1]["resume"] is None
+    assert model.calls[1]["prompt"].startswith("Earlier in this conversation:\nUser: food?\nYou: Rp 250.000 on food.")
+
+
+def test_advisor_tools_read_profile_forecast_advice_and_review(env):
+    _seed(env)
+    agent = env["agent"]
+    ctx = agent._Context()
+    assert agent.run_tool("get_financial_profile", {}, ctx)["monthlyIncome"] is None
+    assert "dailyRate" in agent.run_tool("get_forecast", {}, ctx)
+    assert agent.run_tool("get_advice", {}, ctx)["items"] == []
+    assert agent.run_tool("get_period_review", {}, ctx)["review"] is None

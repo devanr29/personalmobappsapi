@@ -117,6 +117,7 @@ def test_tools_are_read_only_and_serializable(env):
         "get_category_spend": {"period": "current"},
         "get_period_history": {"periods": 3, "groupBy": "month"},
         "calculate": {"expression": "1 + 1"},
+        "get_financial_profile": {}, "get_forecast": {}, "get_advice": {}, "get_period_review": {},
     }
     assert set(args) == set(agent.TOOLS)
     for name, a in args.items():

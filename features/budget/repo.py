@@ -1876,3 +1876,38 @@ def mark_review_applied(review_id):
     conn.commit()
     conn.close()
     return get_review(review_id)
+
+
+# ================================================================
+# ASK CONVERSATIONS — see features/budget/ai/qa.py
+# ================================================================
+def create_chat():
+    conn = db_conn()
+    now = str(now_jkt())
+    try:
+        chat_id = conn.execute("INSERT INTO budget_chats (created_at, updated_at) VALUES (?, ?)", (now, now)).lastrowid
+        conn.commit()
+    finally:
+        conn.close()
+    return get_chat(chat_id)
+
+
+def get_chat(chat_id):
+    conn = db_conn()
+    row = conn.execute("SELECT id, session_id, messages, money, pct FROM budget_chats WHERE id = ?", (chat_id,)).fetchone()
+    conn.close()
+    if row is None:
+        return None
+    return {"id": row[0], "session_id": row[1], "messages": json.loads(row[2]),
+            "money": set(json.loads(row[3])), "pct": set(json.loads(row[4]))}
+
+
+def save_chat(chat):
+    conn = db_conn()
+    conn.execute(
+        "UPDATE budget_chats SET updated_at = ?, session_id = ?, messages = ?, money = ?, pct = ? WHERE id = ?",
+        (str(now_jkt()), chat["session_id"], json.dumps(chat["messages"]),
+         json.dumps(sorted(chat["money"])), json.dumps(sorted(chat["pct"])), chat["id"]),
+    )
+    conn.commit()
+    conn.close()

@@ -33,7 +33,7 @@ def budget_env(tmp_path, monkeypatch):
         importlib.reload(m)
     # These tests cover the fixed-menu path, which only runs when the agent
     # gives up; tests/test_budget_ai_agent.py covers the agent itself.
-    monkeypatch.setattr(agent_module, "answer", lambda question, view=None: None)
+    monkeypatch.setattr(agent_module, "answer", lambda question, view=None, chat=None: None)
 
     database_module.init_db()
     yield {"repo": repo_module, "service": service_module, "llm": llm_module,
@@ -261,3 +261,18 @@ def test_day_to_day_spend_leaves_out_bills_fixed_and_payments(budget_env):
 
     forecast = service.build_insights()["forecast"]
     assert forecast["dayToDaySpendToDate"] == 290_000
+
+
+def test_ask_keeps_a_conversation_only_when_asked(budget_env, client, auth_headers):
+    _seed(budget_env)
+    one_shot = client.post("/api/budget/ask", headers=auth_headers, json={"question": "overview"}).get_json()["data"]
+    assert "chatId" not in one_shot
+
+    first = client.post("/api/budget/ask", headers=auth_headers, json={"question": "overview", "converse": True}).get_json()["data"]
+    second = client.post("/api/budget/ask", headers=auth_headers,
+                         json={"question": "and bills?", "chatId": first["chatId"]}).get_json()["data"]
+    assert second["chatId"] == first["chatId"]
+    chat = budget_env["repo"].get_chat(first["chatId"])
+    assert [m["text"] for m in chat["messages"][::2]] == ["overview", "and bills?"]
+    assert chat["session_id"] is None  # the fixed menu answered: nothing to resume
+    assert client.post("/api/budget/ask", headers=auth_headers, json={"question": "x", "chatId": "1"}).status_code == 400

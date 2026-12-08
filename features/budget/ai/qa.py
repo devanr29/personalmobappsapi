@@ -244,17 +244,44 @@ _EXECUTORS = {
 }
 
 
-def answer(question: str):
+def answer(question: str, chat_id=None, converse: bool = False):
     """{answer, query, facts, source: 'ai'|'rules'}, or None when the
-    budget isn't set up."""
-    from features.budget import service
+    budget isn't set up. converse=True (the app's Ask screen) keeps a
+    conversation: chat_id continues one (a new one starts when it's None
+    or unknown) and the result carries chatId."""
+    from features.budget import repo, service
 
     view = service.build_period_view()
     if view is None:
         return None
-    result = agent.answer(question, view=view)
-    if result is not None:
-        return result
+    chat = (repo.get_chat(chat_id) if chat_id else None) or (repo.create_chat() if converse else None)
+    result = agent.answer(question, view=view, chat=chat)
+    if result is None:
+        result = _menu_answer(question, view)
+    memory = result.pop("_chat", None)
+    if chat is not None:
+        _remember(chat, question, result, memory)
+        result["chatId"] = chat["id"]
+    return result
+
+
+def _remember(chat, question, result, memory):
+    """Append the turn; keep the Claude session only when Claude answered
+    it (otherwise the session lacks this turn and must be replayed)."""
+    from features.budget import repo
+    chat["session_id"] = (memory or {}).get("session_id")
+    if memory:
+        chat["money"] |= memory["money"]
+        chat["pct"] |= memory["pct"]
+    exact, short, percents = llm.extract_figures(result["answer"])  # already grounded, may be quoted again
+    chat["money"].update(exact + short)
+    chat["pct"].update(percents)
+    chat["messages"] += [{"role": "user", "text": question}, {"role": "assistant", "text": result["answer"]}]
+    repo.save_chat(chat)
+
+
+def _menu_answer(question, view):
+    from features.budget import service
 
     insights = service.build_insights()
     history = service.build_insights_history(periods=6)

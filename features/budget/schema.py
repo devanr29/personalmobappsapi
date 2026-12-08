@@ -445,10 +445,29 @@ def _migration_12():
     ]
 
 
+def _migration_13():
+    """Ask conversations (features/budget/ai/qa.py): the Claude session to
+    resume, the turns so far, and every figure already shown in them, so a
+    follow-up quoting one passes the grounding check."""
+    return [
+        f"""
+        CREATE TABLE IF NOT EXISTS budget_chats (
+            id          {_PK},
+            created_at  TEXT NOT NULL,
+            updated_at  TEXT NOT NULL,
+            session_id  TEXT,
+            messages    TEXT NOT NULL DEFAULT '[]',
+            money       TEXT NOT NULL DEFAULT '[]',
+            pct         TEXT NOT NULL DEFAULT '[]'
+        )
+        """
+    ]
+
+
 # MIGRATIONS[i] upgrades schema version i -> i+1.
 MIGRATIONS = [
     _migration_0(), _migration_1(), _migration_2(), _migration_3(), _migration_4(), _migration_5(),
-    _migration_6(), _migration_7(), _migration_8(), _migration_9(), _migration_10(), _migration_11(), _migration_12(),
+    _migration_6(), _migration_7(), _migration_8(), _migration_9(), _migration_10(), _migration_11(), _migration_12(), _migration_13(),
 ]
 BUDGET_SCHEMA_VERSION = len(MIGRATIONS)
 
