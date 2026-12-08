@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, Plus, Receipt } from "phosphor-react-native";
+import { Plus, Receipt } from "phosphor-react-native";
 import { ActivityIndicator, Pressable, ScrollView, SectionList } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -7,20 +7,19 @@ import { Card } from "@/components/Card";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { FAB } from "@/components/FAB";
-import { IconBadge } from "@/components/IconBadge";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Skeleton } from "@/components/Skeleton";
 import { SwipeableRow } from "@/components/SwipeableRow";
 import { useBudgetRevision } from "@/features/budget/BudgetProvider";
 import { deleteTransaction, listTransactions, listWalletCategories, listWallets, type WalletCategory } from "@/features/budget/api";
+import { TransactionRow } from "@/features/budget/components/TransactionRow";
 import { TransactionSheet } from "@/features/budget/components/TransactionSheet";
 import type { Transaction, TransactionDirection, Wallet } from "@/features/budget/types";
-import { budgetDayKey, formatBudgetDayHeader, formatBudgetTime } from "@/features/budget/utils/budgetDate";
+import { budgetDayKey, formatBudgetDayHeader } from "@/features/budget/utils/budgetDate";
 import { usePagedResource } from "@/hooks/usePagedResource";
 import { AnimatedListItem, PressableScale } from "@/theme/motion";
 import { HStack, Stack, Text, type Tone } from "@/theme/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
-import { formatRupiah } from "@/utils/currency";
 
 const PAGE_SIZE = 30;
 
@@ -234,36 +233,5 @@ function FilterChip({ label, selected, onPress }: { label: string; selected: boo
         </Text>
       </Stack>
     </Pressable>
-  );
-}
-
-function TransactionRow({ txn }: { txn: Transaction }) {
-  const theme = useTheme();
-  const isExpense = txn.direction === "expense";
-  const sign = isExpense ? "-" : txn.direction === "income" ? "+" : "";
-
-  return (
-    <HStack align="center" gap={3} py={3} px={4}>
-      <IconBadge
-        IconComponent={isExpense ? ArrowUpRight : ArrowDownLeft}
-        tone={isExpense ? "neutral" : "positive"}
-        size={32}
-      />
-      <Stack flex={1} gap={0.5}>
-        <Text variant="body">{txn.note || txn.categoryName || "Transaction"}</Text>
-        <Text variant="caption" tone="faint">
-          {[txn.categoryName, txn.walletName, formatBudgetTime(txn.occurredAt)].filter(Boolean).join(" · ")}
-        </Text>
-      </Stack>
-      <Text
-        variant="body"
-        tone={isExpense ? "primary" : "positive"}
-        numeric
-        style={{ color: isExpense ? theme.colors.neutral[300] : theme.status.comfortable }}
-      >
-        {sign}
-        {formatRupiah(txn.amount)}
-      </Text>
-    </HStack>
   );
 }

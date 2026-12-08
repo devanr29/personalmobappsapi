@@ -1,7 +1,8 @@
 import { useCallback, useRef, useState } from "react";
 import { useRouter } from "expo-router";
-import { Bell, CheckCircle, Info, Plus, Sun, WarningCircle, XCircle, type Icon } from "phosphor-react-native";
+import { CaretRight, CheckCircle, GearSix, Info, Plus, Sun, WarningCircle, XCircle, type Icon } from "phosphor-react-native";
 import { Platform, ScrollView, View } from "react-native";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AnimatedCurrency } from "@/components/AnimatedCurrency";
@@ -13,20 +14,25 @@ import { ListScreen } from "@/components/ListScreen";
 import { Skeleton } from "@/components/Skeleton";
 import { useBudgetRevision } from "@/features/budget/BudgetProvider";
 import {
-  createTransaction, getBreakdown, listBills, listCategories, payBill, payCategory, snapshotFromBreakdown, unpayBill, unpayCategory,
+  createTransaction, getBreakdown, listBills, listCategories, listTransactions, payBill, payCategory, snapshotFromBreakdown, unpayBill, unpayCategory,
 } from "@/features/budget/api";
+import { AiInsightsCard } from "@/features/budget/components/AiInsightsCard";
 import { AttachTransactionSheet, type AttachMode, type AttachTarget } from "@/features/budget/components/AttachTransactionSheet";
 import { BudgetItemSheet } from "@/features/budget/components/BudgetItemSheet";
 import { FixedBudgetCard } from "@/features/budget/components/FixedBudgetCard";
 import { MarkPaidSheet } from "@/features/budget/components/MarkPaidSheet";
+import { SyncPill } from "@/features/budget/components/SyncPill";
+import { TransactionRow } from "@/features/budget/components/TransactionRow";
 import { TransactionSheet } from "@/features/budget/components/TransactionSheet";
 import { VariableCategoryCard } from "@/features/budget/components/VariableCategoryCard";
-import type { Bill, BudgetBreakdown, BudgetVariableItem, Category, TodayCard as TodayCardData, Wallet } from "@/features/budget/types";
+import { ViewSwitcher } from "@/features/budget/components/ViewSwitcher";
+import type { Bill, BudgetBreakdown, BudgetVariableItem, Category, TodayCard as TodayCardData, Transaction, Wallet } from "@/features/budget/types";
 import { useResource } from "@/hooks/useResource";
 import { PressableScale } from "@/theme/motion";
 import { Box, HStack, Stack, Text } from "@/theme/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
 import { formatRupiah } from "@/utils/currency";
+import { wibDayKey } from "@/utils/date";
 import type { BudgetSnapshot, BudgetStatusLevel } from "@/api/types";
 
 // A single GET /breakdown carries the summary, wallet balances, and unread
@@ -42,7 +48,16 @@ type OverviewResource = {
   breakdown: BudgetBreakdown | null;
   bills: Bill[];
   categories: Category[];
+  todayTxns: Transaction[];
 };
+
+type BudgetView = "today" | "plan" | "advisor";
+const VIEWS = [
+  { value: "today", label: "Today" },
+  { value: "plan", label: "Plan" },
+  { value: "advisor", label: "Advisor" },
+] as const;
+const TODAY_TXN_LIMIT = 5;
 
 // Placeholder for the sheets' `target` prop while they're hidden.
 const EMPTY_TARGET: AttachTarget = { kind: "bill", id: 0, name: "", amount: 0 };
@@ -65,6 +80,7 @@ export default function BudgetOverviewScreen() {
   const theme = useTheme();
   const router = useRouter();
   const { revision, invalidate } = useBudgetRevision();
+  const [view, setView] = useState<BudgetView>("today");
   const [addSheetVisible, setAddSheetVisible] = useState(false);
   const [budgetSheet, setBudgetSheet] = useState<{ itemKind: "category" | "bill"; editing: Category | Bill | null } | null>(null);
   const [payPendingBillId, setPayPendingBillId] = useState<number | null>(null);
@@ -77,8 +93,11 @@ export default function BudgetOverviewScreen() {
   const queuedAttach = useRef<AttachTarget | null>(null);
 
   const fetcher = useCallback(async (): Promise<OverviewResource> => {
-    const [breakdown, bills, categories] = await Promise.all([getBreakdown(), listBills(), listCategories("variable")]);
-    return { breakdown, bills, categories };
+    const [breakdown, bills, categories, today] = await Promise.all([
+      getBreakdown(), listBills(), listCategories("variable"),
+      listTransactions({ from: wibDayKey(new Date()), limit: TODAY_TXN_LIMIT }),
+    ]);
+    return { breakdown, bills, categories, todayTxns: today.items };
   }, []);
   const { data, loading, error, refetch } = useResource<OverviewResource>(fetcher, "Couldn't load your budget.", revision);
 
@@ -165,7 +184,7 @@ export default function BudgetOverviewScreen() {
           </Stack>
         }
       >
-        {({ breakdown, bills, categories }) => {
+        {({ breakdown, bills, categories, todayTxns }) => {
           const summary = breakdown ? snapshotFromBreakdown(breakdown) : null;
           const wallets = breakdown?.wallets ?? [];
           const unreadAlerts = breakdown?.unreadAlertCount ?? 0;
@@ -173,65 +192,31 @@ export default function BudgetOverviewScreen() {
           const stillOwedBillIds = new Set((breakdown?.stillOwed ?? []).map((e) => e.billId).filter((id): id is number => id != null));
           return (
           <ScrollView contentContainerStyle={{ padding: theme.spacing[4], paddingTop: theme.spacing[5], gap: theme.spacing[4] }}>
-            <HStack align="center" justify="space-between">
+            <HStack align="center" justify="space-between" gap={2}>
               <Text variant="title">Budget</Text>
-              <PressableScale
-                onPress={() => router.push("/budget/alerts")}
-                accessibilityRole="button"
-                accessibilityLabel={unreadAlerts > 0 ? `Alerts, ${unreadAlerts} unread` : "Alerts"}
-              >
-                <View>
-                  <Bell size={20} color={theme.colors.text} />
-                  {unreadAlerts > 0 ? (
-                    <View
-                      style={{
-                        position: "absolute", top: -2, right: -2, width: 8, height: 8,
-                        borderRadius: theme.radius.full, backgroundColor: theme.status.short,
-                      }}
-                    />
-                  ) : null}
-                </View>
-              </PressableScale>
+              <HStack align="center" gap={3}>
+                <SyncPill onSynced={handleSaved} />
+                <PressableScale
+                  onPress={() => router.push("/budget/settings")}
+                  accessibilityRole="button"
+                  accessibilityLabel={unreadAlerts > 0 ? `Budget settings, ${unreadAlerts} unread alerts` : "Budget settings"}
+                >
+                  <View>
+                    <GearSix size={22} color={theme.colors.text} />
+                    {unreadAlerts > 0 ? (
+                      <View
+                        style={{
+                          position: "absolute", top: -2, right: -2, width: 8, height: 8,
+                          borderRadius: theme.radius.full, backgroundColor: theme.status.short,
+                        }}
+                      />
+                    ) : null}
+                  </View>
+                </PressableScale>
+              </HStack>
             </HStack>
 
-            <HStack gap={4}>
-              <PressableScale
-                onPress={() => router.push("/budget/insights")}
-                accessibilityRole="button"
-                accessibilityLabel="See budget insights"
-              >
-                <Text variant="meta" tone="accent">
-                  Insights
-                </Text>
-              </PressableScale>
-              <PressableScale
-                onPress={() => router.push("/budget/goals")}
-                accessibilityRole="button"
-                accessibilityLabel="See savings goals"
-              >
-                <Text variant="meta" tone="accent">
-                  Goals
-                </Text>
-              </PressableScale>
-              <PressableScale
-                onPress={() => router.push("/budget/transactions")}
-                accessibilityRole="button"
-                accessibilityLabel="See all transactions"
-              >
-                <Text variant="meta" tone="accent">
-                  Transactions
-                </Text>
-              </PressableScale>
-              <PressableScale
-                onPress={() => router.push("/budget/sync")}
-                accessibilityRole="button"
-                accessibilityLabel="Wallet sync"
-              >
-                <Text variant="meta" tone="accent">
-                  Sync
-                </Text>
-              </PressableScale>
-            </HStack>
+            {summary ? <ViewSwitcher options={VIEWS} value={view} onChange={setView} /> : null}
 
             {!summary ? (
               <Card>
@@ -252,70 +237,80 @@ export default function BudgetOverviewScreen() {
                 </Stack>
               </Card>
             ) : (
-              <>
-                {breakdown?.today ? <TodayCard today={breakdown.today} /> : null}
+              <Animated.View key={view} entering={FadeIn.duration(180)} style={{ gap: theme.spacing[4] }}>
+                {view === "today" ? (
+                  <>
+                    {breakdown?.today ? <TodayCard today={breakdown.today} /> : null}
+                    <DailyBudgetHero summary={summary} />
+                    <TodayTransactions items={todayTxns} onSeeAll={() => router.push("/budget/transactions")} />
+                    {wallets.length > 0 ? <WalletStrip wallets={wallets} /> : null}
+                  </>
+                ) : view === "plan" ? (
+                  <>
+                    {breakdown ? <Composition breakdown={breakdown} /> : null}
 
-                <DailyBudgetHero summary={summary} />
+                    <CollapsibleSection
+                      title="Fixed budget"
+                      summary={fixedSummary(bills, stillOwedBillIds)}
+                      addLabel="Add fixed budget"
+                      onAdd={() => setBudgetSheet({ itemKind: "bill", editing: null })}
+                    >
+                      {bills.map((bill) => (
+                        <FixedBudgetCard
+                          key={bill.id}
+                          bill={bill}
+                          paidThisPeriod={!stillOwedBillIds.has(bill.id)}
+                          periodAmount={breakdown?.billPeriodAmounts?.[String(bill.id)]}
+                          payPending={payPendingBillId === bill.id}
+                          wallets={wallets}
+                          onEdit={() => setBudgetSheet({ itemKind: "bill", editing: bill })}
+                          onTogglePaid={() => handleTogglePaid(bill, !stillOwedBillIds.has(bill.id))}
+                          onPayAmount={(amount, walletId) => handlePayAmount(bill, amount, walletId)}
+                          onAttachTransaction={() => openAttach(billTarget(bill), "pay")}
+                        />
+                      ))}
+                    </CollapsibleSection>
 
-                {wallets.length > 0 ? <WalletStrip wallets={wallets} /> : null}
-
-                {breakdown ? <Composition breakdown={breakdown} /> : null}
-
-                <CollapsibleSection
-                  title="Fixed budget"
-                  summary={fixedSummary(bills, stillOwedBillIds)}
-                  addLabel="Add fixed budget"
-                  onAdd={() => setBudgetSheet({ itemKind: "bill", editing: null })}
-                >
-                  {bills.map((bill) => (
-                    <FixedBudgetCard
-                      key={bill.id}
-                      bill={bill}
-                      paidThisPeriod={!stillOwedBillIds.has(bill.id)}
-                      periodAmount={breakdown?.billPeriodAmounts?.[String(bill.id)]}
-                      payPending={payPendingBillId === bill.id}
-                      wallets={wallets}
-                      onEdit={() => setBudgetSheet({ itemKind: "bill", editing: bill })}
-                      onTogglePaid={() => handleTogglePaid(bill, !stillOwedBillIds.has(bill.id))}
-                      onPayAmount={(amount, walletId) => handlePayAmount(bill, amount, walletId)}
-                      onAttachTransaction={() => openAttach(billTarget(bill), "pay")}
-                    />
-                  ))}
-                </CollapsibleSection>
-
-                <CollapsibleSection
-                  title="Variable budget"
-                  summary={variableSummary(breakdown)}
-                  addLabel="Add variable budget"
-                  onAdd={() => setBudgetSheet({ itemKind: "category", editing: null })}
-                >
-                  {(breakdown?.remainingVar ?? []).length === 0 ? (
-                    <Text variant="label" tone="muted">
-                      No variable budgets yet — add one below.
-                    </Text>
-                  ) : (
-                    (breakdown?.remainingVar ?? []).map((item) => (
-                      <VariableCategoryCard
-                        key={item.categoryId ?? item.name}
-                        item={item}
-                        category={item.categoryId != null ? categoryById.get(item.categoryId) : undefined}
-                        wallets={wallets}
-                        payPending={payPendingCategoryId === item.categoryId}
-                        onEdit={() => {
-                          const category = item.categoryId != null ? categoryById.get(item.categoryId) : undefined;
-                          if (category) setBudgetSheet({ itemKind: "category", editing: category });
-                        }}
-                        onLogSpend={(amount, walletId) => handleLogSpend(item.categoryId as number, amount, walletId)}
-                        onAttachSpend={() => openAttach(categoryTarget(item), "spend")}
-                        onTogglePaid={() => handleToggleCategoryPaid(item)}
-                        onPayAmount={(amount, walletId, createTransactionFlag) =>
-                          handlePayCategoryAmount(item.categoryId as number, amount, walletId, createTransactionFlag)
-                        }
-                      />
-                    ))
-                  )}
-                </CollapsibleSection>
-              </>
+                    <CollapsibleSection
+                      title="Variable budget"
+                      summary={variableSummary(breakdown)}
+                      addLabel="Add variable budget"
+                      onAdd={() => setBudgetSheet({ itemKind: "category", editing: null })}
+                    >
+                      {(breakdown?.remainingVar ?? []).length === 0 ? (
+                        <Text variant="label" tone="muted">
+                          No variable budgets yet — add one below.
+                        </Text>
+                      ) : (
+                        (breakdown?.remainingVar ?? []).map((item) => (
+                          <VariableCategoryCard
+                            key={item.categoryId ?? item.name}
+                            item={item}
+                            category={item.categoryId != null ? categoryById.get(item.categoryId) : undefined}
+                            wallets={wallets}
+                            payPending={payPendingCategoryId === item.categoryId}
+                            onEdit={() => {
+                              const category = item.categoryId != null ? categoryById.get(item.categoryId) : undefined;
+                              if (category) setBudgetSheet({ itemKind: "category", editing: category });
+                            }}
+                            onLogSpend={(amount, walletId) => handleLogSpend(item.categoryId as number, amount, walletId)}
+                            onAttachSpend={() => openAttach(categoryTarget(item), "spend")}
+                            onTogglePaid={() => handleToggleCategoryPaid(item)}
+                            onPayAmount={(amount, walletId, createTransactionFlag) =>
+                              handlePayCategoryAmount(item.categoryId as number, amount, walletId, createTransactionFlag)
+                            }
+                          />
+                        ))
+                      )}
+                    </CollapsibleSection>
+                  </>
+                ) : (
+                  <>
+                    <AiInsightsCard revision={revision} />
+                    <LinkRow label="Trends" hint="Spending charts, calendar and category patterns" onPress={() => router.push("/budget/insights")} />
+                  </>
+                )}
+              </Animated.View>
             )}
           </ScrollView>
           );
@@ -513,3 +508,45 @@ function LegendSwatch({ color, label, amount }: { color: string; label: string; 
   );
 }
 
+
+function TodayTransactions({ items, onSeeAll }: { items: Transaction[]; onSeeAll: () => void }) {
+  const theme = useTheme();
+  return (
+    <Card padding={0}>
+      <HStack align="center" justify="space-between" px={4} pt={3} pb={1}>
+        <Text variant="heading">Today&rsquo;s spending</Text>
+        <PressableScale onPress={onSeeAll} accessibilityRole="button" accessibilityLabel="See all transactions">
+          <Text variant="meta" tone="accent">
+            See all →
+          </Text>
+        </PressableScale>
+      </HStack>
+      {items.length === 0 ? (
+        <Text variant="label" tone="muted" style={{ paddingHorizontal: theme.spacing[4], paddingBottom: theme.spacing[3] }}>
+          Nothing logged today yet.
+        </Text>
+      ) : (
+        items.map((txn) => <TransactionRow key={txn.id} txn={txn} />)
+      )}
+    </Card>
+  );
+}
+
+function LinkRow({ label, hint, onPress }: { label: string; hint: string; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
+      <Card>
+        <HStack align="center" gap={3}>
+          <Stack flex={1} gap={0.5}>
+            <Text variant="cardTitle">{label}</Text>
+            <Text variant="caption" tone="faint">
+              {hint}
+            </Text>
+          </Stack>
+          <CaretRight size={16} color={theme.colors.neutral[500]} />
+        </HStack>
+      </Card>
+    </PressableScale>
+  );
+}
