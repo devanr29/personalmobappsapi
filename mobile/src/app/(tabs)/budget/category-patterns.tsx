@@ -86,7 +86,7 @@ export default function CategoryPatternsScreen() {
 
             <Stack gap={3}>
               {patterns.categories.map((c) => (
-                <CategoryPatternRow key={c.categoryId ?? "uncategorized"} category={c} patterns={patterns} />
+                <CategoryPatternRow key={c.categoryId ?? c.name} category={c} patterns={patterns} />
               ))}
             </Stack>
 

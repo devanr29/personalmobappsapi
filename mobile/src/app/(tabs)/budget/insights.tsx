@@ -123,7 +123,7 @@ export default function BudgetInsightsScreen() {
                   <Text variant="heading">Where it&rsquo;s going</Text>
                   <Stack gap={3}>
                     {data.categoriesTop.map((c, i) => (
-                      <AnimatedListItem key={c.categoryId ?? "other"} index={i}>
+                      <AnimatedListItem key={c.categoryId ?? c.name} index={i}>
                         <CategoryRow
                           name={c.name}
                           spend={c.spend}

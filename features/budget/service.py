@@ -1128,7 +1128,7 @@ def build_category_patterns(months: int = 12):
     rows = repo.category_month_totals(from_month)
     by_category = {}
     for r in rows:
-        key = r["category_id"]
+        key = (r["category_id"], r["name"])  # NULL-category rows split by Wallet name
         entry = by_category.get(key)
         if entry is None:
             entry = by_category[key] = {
@@ -1156,7 +1156,7 @@ def build_category_patterns(months: int = 12):
     # -1, sorting first) — mirrors category_spend_ranked_for_period's
     # `ORDER BY SUM(...) DESC, t.category_id`, which exists so the
     # sequential-ramp chart colors don't flicker between refetches.
-    categories.sort(key=lambda c: (-c["total"], c["categoryId"] if c["categoryId"] is not None else -1))
+    categories.sort(key=lambda c: (-c["total"], c["categoryId"] if c["categoryId"] is not None else -1, c["name"]))
 
     total_spend = sum(c["total"] for c in categories)
     for c in categories:

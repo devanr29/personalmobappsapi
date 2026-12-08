@@ -404,11 +404,12 @@ def spend_by_category_for_period(period_id, conn=None) -> list:
     if owns_conn:
         conn = db_conn()
     rows = conn.execute(
-        "SELECT t.category_id, c.name, COALESCE(SUM(t.amount), 0) "
+        "SELECT t.category_id, COALESCE(c.name, wcn.name), COALESCE(SUM(t.amount), 0) "
         "FROM budget_transactions t "
         "LEFT JOIN budget_categories c ON c.id = t.category_id "
+        "LEFT JOIN budget_wallet_category_names wcn ON wcn.remote_id = t.wallet_category_remote_id "
         "WHERE t.period_id = ? AND t.direction = 'expense' AND t.deleted_at IS NULL "
-        "GROUP BY t.category_id, c.name",
+        "GROUP BY t.category_id, COALESCE(c.name, wcn.name)",
         (period_id,),
     ).fetchall()
     if owns_conn:
@@ -973,12 +974,11 @@ _TXN_COLS_LIST = [c.strip() for c in _TXN_COLS.split(",")]
 # only when category_id is NULL, so a synced transaction with no local
 # category still shows its real Wallet category name instead of blank.
 # categoryId in the API response stays null either way — this only fills
-# in the label. Deliberately NOT applied to the insights/aggregate queries
-# below (spend_by_category_for_period, category rankings/patterns): those
-# group by category_id for budget math, and mixing in per-vendor Wallet
-# names there would fragment the "Uncategorized" bucket into noise — the
-# same failure mode that got the old category pull removed (see
-# features/budget/wallet/sync.py's module docstring).
+# in the label. The aggregate queries (spend_by_category_for_period,
+# category rankings/patterns) use the same COALESCE so the NULL-category
+# bucket splits by Wallet category name; rows with no Wallet category
+# either still fall back to "Uncategorized". category_id stays NULL, so
+# callers must key these rows by (category_id, name), not category_id.
 _TXN_LIST_SQL = (
     "SELECT " + ", ".join("t." + c for c in _TXN_COLS_LIST) + ", "
     "COALESCE(c.name, wcn.name) AS category_name, w.name AS wallet_name "
@@ -1219,12 +1219,13 @@ def category_spend_ranked_for_period(period_id, conn=None) -> list:
     if owns_conn:
         conn = db_conn()
     rows = conn.execute(
-        "SELECT t.category_id, c.name, c.kind, c.monthly_limit, SUM(t.amount), COUNT(*) "
+        "SELECT t.category_id, COALESCE(c.name, wcn.name), c.kind, c.monthly_limit, SUM(t.amount), COUNT(*) "
         "FROM budget_transactions t "
         "LEFT JOIN budget_categories c ON c.id = t.category_id "
+        "LEFT JOIN budget_wallet_category_names wcn ON wcn.remote_id = t.wallet_category_remote_id "
         "WHERE t.deleted_at IS NULL AND t.period_id = ? AND t.direction = 'expense' "
-        "GROUP BY t.category_id, c.name, c.kind, c.monthly_limit "
-        "ORDER BY SUM(t.amount) DESC, t.category_id",
+        "GROUP BY t.category_id, COALESCE(c.name, wcn.name), c.kind, c.monthly_limit "
+        "ORDER BY SUM(t.amount) DESC, t.category_id, COALESCE(c.name, wcn.name)",
         (period_id,),
     ).fetchall()
     if owns_conn:
@@ -1300,13 +1301,14 @@ def category_month_totals(from_month: str, conn=None) -> list:
     if owns_conn:
         conn = db_conn()
     rows = conn.execute(
-        "SELECT t.category_id, c.name, c.kind, c.monthly_limit, "
+        "SELECT t.category_id, COALESCE(c.name, wcn.name), c.kind, c.monthly_limit, "
         "substr(t.occurred_at, 1, 7) AS month, SUM(t.amount), COUNT(*) "
         "FROM budget_transactions t "
         "LEFT JOIN budget_categories c ON c.id = t.category_id "
+        "LEFT JOIN budget_wallet_category_names wcn ON wcn.remote_id = t.wallet_category_remote_id "
         "WHERE t.deleted_at IS NULL AND t.direction = 'expense' "
         "AND substr(t.occurred_at, 1, 7) >= ? "
-        "GROUP BY t.category_id, c.name, c.kind, c.monthly_limit, substr(t.occurred_at, 1, 7) "
+        "GROUP BY t.category_id, COALESCE(c.name, wcn.name), c.kind, c.monthly_limit, substr(t.occurred_at, 1, 7) "
         "ORDER BY t.category_id, substr(t.occurred_at, 1, 7)",
         (from_month,),
     ).fetchall()

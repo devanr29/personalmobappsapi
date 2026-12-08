@@ -47,14 +47,14 @@ def category_spikes(categories: list, patterns: dict, elapsed_days: int, total_d
     if total_days <= 0 or not patterns:
         return []
     usual_by_id = {
-        c["categoryId"]: c["avgPerMonth"]
+        (c["categoryId"], c["name"]): c["avgPerMonth"]
         for c in patterns.get("categories", [])
         if c["monthsActive"] >= 2 and c["avgPerMonth"] > 0
     }
     fraction = min(max(elapsed_days, 1) / total_days, 1)
     spikes = []
     for c in categories:
-        usual_month = usual_by_id.get(c["categoryId"])
+        usual_month = usual_by_id.get((c["categoryId"], c["name"]))
         if not usual_month:
             continue
         expected = round(usual_month * fraction)

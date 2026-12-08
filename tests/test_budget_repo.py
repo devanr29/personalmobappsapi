@@ -156,6 +156,22 @@ def test_get_transactions_list_uncategorized_row_not_dropped(repo, period_id):
     assert items[0]["wallet_name"] is None
 
 
+def test_uncategorized_spend_splits_by_wallet_category_name(repo, period_id):
+    from db import db_conn
+    conn = db_conn()
+    conn.execute("INSERT INTO budget_wallet_category_names (remote_id, name, updated_at) VALUES ('r1', 'Food', 'x')")
+    conn.commit()
+    conn.close()
+    repo.create_transaction(10_000, "expense", period_id=period_id, wallet_category_remote_id="r1")
+    repo.create_transaction(5_000, "expense", period_id=period_id, wallet_category_remote_id="r1")
+    repo.create_transaction(3_000, "expense", period_id=period_id)  # no Wallet category either
+
+    ranked = repo.category_spend_ranked_for_period(period_id)
+    assert [(r["category_id"], r["name"], r["spend"]) for r in ranked] == [(None, "Food", 15_000), (None, None, 3_000)]
+    by_name = {r["category_name"]: r["spend"] for r in repo.spend_by_category_for_period(period_id)}
+    assert by_name == {"Food": 15_000, None: 3_000}
+
+
 def test_batch_writes_share_one_connection_and_dont_autocommit(repo, period_id):
     """create_transaction/upsert_link/update_transaction/set_transaction_labels
     with an explicit conn run on that connection, don't commit, and return
