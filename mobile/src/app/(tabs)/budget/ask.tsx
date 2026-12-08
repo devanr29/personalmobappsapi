@@ -23,6 +23,9 @@ const QUICK_CHIPS = [
   { label: "Save or invest", message: "Where should I save or invest my spare money?", IconComponent: PiggyBank },
 ];
 
+// Matches _MAX_QUESTION_CHARS in features/budget/blueprint.py.
+const MAX_QUESTION_CHARS = 500;
+
 let nextId = 0;
 const id = () => `ask-${Date.now()}-${nextId++}`;
 
@@ -127,7 +130,14 @@ export default function BudgetAskScreen() {
           )}
         </ScrollView>
 
-        <Composer value={draft} onChangeText={setDraft} onSend={() => send()} quickChips={QUICK_CHIPS} onQuickChip={(m) => send(m)} />
+        <Composer
+          value={draft}
+          onChangeText={setDraft}
+          onSend={() => send()}
+          quickChips={QUICK_CHIPS}
+          onQuickChip={(m) => send(m)}
+          maxLength={MAX_QUESTION_CHARS}
+        />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

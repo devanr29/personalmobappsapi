@@ -9,6 +9,7 @@ export function FieldInput(props: {
   placeholder: string;
   keyboardType?: "default" | "number-pad" | "numbers-and-punctuation" | "decimal-pad";
   multiline?: boolean;
+  maxLength?: number;
 }) {
   const theme = useTheme();
   return (
@@ -20,6 +21,7 @@ export function FieldInput(props: {
         placeholderTextColor={theme.colors.neutral[500]}
         keyboardType={props.keyboardType ?? "default"}
         multiline={props.multiline}
+        maxLength={props.maxLength}
         style={{ ...theme.type.body, color: theme.colors.text }}
         accessibilityLabel={props.placeholder}
       />

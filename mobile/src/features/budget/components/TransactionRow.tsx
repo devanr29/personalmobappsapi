@@ -20,7 +20,9 @@ export function TransactionRow({ txn }: { txn: Transaction }) {
         size={32}
       />
       <Stack flex={1} gap={0.5}>
-        <Text variant="body">{txn.note || txn.categoryName || "Transaction"}</Text>
+        <Text variant="body" numberOfLines={2}>
+          {txn.note || txn.categoryName || "Transaction"}
+        </Text>
         <Text variant="caption" tone="faint">
           {[txn.categoryName, txn.walletName, formatBudgetTime(txn.occurredAt)].filter(Boolean).join(" · ")}
         </Text>

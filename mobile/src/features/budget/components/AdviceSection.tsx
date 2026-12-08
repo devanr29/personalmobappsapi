@@ -146,8 +146,8 @@ function AdviceCard({ item, busy, onAct }: { item: AdviceItem; busy: boolean; on
         {allocation && amount > 0 ? (
           <Stack gap={1}>
             {allocation.map((a) => (
-              <HStack key={a.type} justify="space-between">
-                <Text variant="caption" tone="muted">
+              <HStack key={a.type} justify="space-between" align="flex-start" gap={2}>
+                <Text variant="caption" tone="muted" style={{ flex: 1 }}>
                   {a.type} · {a.pct}%
                 </Text>
                 <Text variant="caption" numeric>

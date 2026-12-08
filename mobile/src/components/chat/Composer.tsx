@@ -14,9 +14,10 @@ export type ComposerProps = {
   onSend: () => void;
   quickChips: { label: string; message: string; IconComponent?: Icon }[];
   onQuickChip: (message: string) => void;
+  maxLength?: number;
 };
 
-export function Composer({ value, onChangeText, onSend, quickChips, onQuickChip }: ComposerProps) {
+export function Composer({ value, onChangeText, onSend, quickChips, onQuickChip, maxLength }: ComposerProps) {
   const theme = useTheme();
   const canSend = value.trim().length > 0;
 
@@ -47,6 +48,7 @@ export function Composer({ value, onChangeText, onSend, quickChips, onQuickChip 
               placeholderTextColor={theme.colors.neutral[500]}
               style={{ flex: 1, ...theme.type.body, color: theme.colors.text, padding: theme.spacing[0] }}
               multiline
+              maxLength={maxLength}
               accessibilityLabel="Message input"
             />
             <PressableScale accessibilityRole="button" accessibilityLabel="Attach a file" hitSlop={8}>

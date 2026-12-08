@@ -167,7 +167,7 @@ function ProfileForm({ profile, wallets }: { profile: FinancialProfile; wallets:
         >
           {debts.map((d, i) => (
             <RowCard key={i} onRemove={() => setDebts((prev) => prev.filter((_, j) => j !== i))}>
-              <FieldInput value={d.name} onChangeText={(name) => updateDebt(i, { name })} placeholder="Name, e.g. Credit card" />
+              <FieldInput value={d.name} onChangeText={(name) => updateDebt(i, { name })} placeholder="Name, e.g. Credit card" maxLength={60} />
               <Text variant="caption" tone="muted">Balance owed</Text>
               <AmountField compact rawText={d.balance} onChangeRawText={(balance) => updateDebt(i, { balance })} />
               <HStack gap={2}>
@@ -202,7 +202,7 @@ function ProfileForm({ profile, wallets }: { profile: FinancialProfile; wallets:
         </Section>
 
         <Section title="Notes" hint="Goals or context, e.g. saving for a house in 2028.">
-          <FieldInput value={notes} onChangeText={setNotes} placeholder="Anything the advisor should know" multiline />
+          <FieldInput value={notes} onChangeText={setNotes} placeholder="Anything the advisor should know" multiline maxLength={1000} />
         </Section>
 
         {formError ? (

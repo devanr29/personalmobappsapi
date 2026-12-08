@@ -94,8 +94,8 @@ export function ReviewCard({ revision, onApplied }: { revision: number; onApplie
         <Header subtitle={`${day(review.period.startDate)} – ${day(review.period.endDate)}`} />
 
         <Stack gap={1}>
-          {review.summary.map((line) => (
-            <Text key={line} variant="label" tone="secondary">
+          {review.summary.map((line, i) => (
+            <Text key={i} variant="label" tone="secondary">
               • {line}
             </Text>
           ))}

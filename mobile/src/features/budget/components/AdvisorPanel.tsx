@@ -93,20 +93,21 @@ function ForecastCard({ forecast, daysLeft }: { forecast: BudgetForecast; daysLe
             <ChartLineUp size={16} weight="bold" color={theme.colors.accent} />
             <Text variant="heading">Payday forecast</Text>
           </HStack>
-          <HStack align="baseline" gap={1.5}>
+          <HStack align="baseline" gap={1.5} wrap>
             <AnimatedCurrency value={Math.abs(forecast.projectedEndBalance)} variant="display" tone={short ? "negative" : "positive"} />
             <Text variant="body" tone="muted">
               {short ? "short" : "to spare"}
             </Text>
           </HStack>
           <Text variant="label" tone="secondary">
-            If everyday spending stays near {formatRupiah(forecast.dailyRate)}/day for the {daysLeft} days left.
+            If everyday spending stays near {formatRupiah(forecast.dailyRate)}/day
+            {daysLeft > 0 ? ` for the ${daysLeft} day${daysLeft === 1 ? "" : "s"} left.` : " until payday."}
           </Text>
           <Stack gap={1}>
             <Row label="Likely range" value={`${range(forecast.projectedEndBalanceLow)} → ${range(forecast.projectedEndBalanceHigh)}`} />
             {recent != null ? <Row label="Last 7 days" value={`${formatRupiah(recent)}/day`} /> : null}
             <Row label="This period" value={`${formatRupiah(forecast.rates.period)}/day`} />
-            {usual != null ? <Row label={`Usual (${forecast.pastPeriods} periods)`} value={`${formatRupiah(usual)}/day`} /> : null}
+            {usual != null ? <Row label={`Usual (${forecast.pastPeriods} period${forecast.pastPeriods === 1 ? "" : "s"})`} value={`${formatRupiah(usual)}/day`} /> : null}
             {forecast.savingsRate != null ? (
               <Row
                 label="Saved from income"
@@ -126,11 +127,11 @@ function ForecastCard({ forecast, daysLeft }: { forecast: BudgetForecast; daysLe
 
 function Row({ label, value, tone = "primary" }: { label: string; value: string; tone?: "primary" | "negative" }) {
   return (
-    <HStack justify="space-between" gap={2}>
-      <Text variant="caption" tone="muted">
+    <HStack justify="space-between" align="flex-start" gap={2}>
+      <Text variant="caption" tone="muted" style={{ flexShrink: 0 }}>
         {label}
       </Text>
-      <Text variant="caption" tone={tone} numeric>
+      <Text variant="caption" tone={tone} numeric align="right" style={{ flexShrink: 1 }}>
         {value}
       </Text>
     </HStack>

@@ -63,7 +63,7 @@ export function TodayHero({ today, summary }: { today: TodayCard | null; summary
         {today ? (
           <>
             <Stack gap={0.5}>
-              <HStack align="baseline" gap={1.5}>
+              <HStack align="baseline" gap={1.5} wrap>
                 <AnimatedCurrency value={Math.abs(today.remainingToday)} variant="display" tone={isOver ? "negative" : "primary"} />
                 <Text variant="body" tone="muted">
                   {isOver ? "over" : "left"}
