@@ -376,6 +376,11 @@ def _int_arg(name):
         return None
 
 
+@budget_bp.route("/wallet-categories", methods=["GET"])
+def wallet_categories_list():
+    return ok({"items": repo.get_used_wallet_categories()})
+
+
 @budget_bp.route("/transactions", methods=["GET"])
 def transactions_list():
     limit = min(_int_arg("limit") or 50, _MAX_TXN_LIMIT)
@@ -383,6 +388,7 @@ def transactions_list():
     items, total = service.list_transactions(
         category_id=_int_arg("categoryId"),
         wallet_id=_int_arg("walletId"),
+        wallet_category_remote_id=request.args.get("walletCategoryId") or None,
         direction=request.args.get("direction"),
         date_from=request.args.get("from"),
         date_to=request.args.get("to"),

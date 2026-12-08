@@ -1082,7 +1082,7 @@ def get_deleted_transaction_ids(conn=None) -> list:
 
 
 def get_transactions(period_id=None, category_id=None, wallet_id=None, direction=None,
-                      date_from=None, date_to=None, limit=50, offset=0):
+                      date_from=None, date_to=None, limit=50, offset=0, wallet_category_remote_id=None):
     clauses = ["t.deleted_at IS NULL"]
     params = []
     if period_id is not None:
@@ -1094,6 +1094,9 @@ def get_transactions(period_id=None, category_id=None, wallet_id=None, direction
     if wallet_id is not None:
         clauses.append("t.wallet_id = ?")
         params.append(wallet_id)
+    if wallet_category_remote_id is not None:
+        clauses.append("t.wallet_category_remote_id = ?")
+        params.append(wallet_category_remote_id)
     if direction is not None:
         clauses.append("t.direction = ?")
         params.append(direction)
@@ -1572,6 +1575,20 @@ def upsert_link(entity_type, local_id, remote_id, remote_updated_at=None, local_
     conn.commit()
     conn.close()
     return get_link_by_local(entity_type, local_id)
+
+
+def get_used_wallet_categories():
+    """Wallet categories that at least one live transaction carries, most
+    used first — the transaction-list filter chips. Wallet's full category
+    list is hundreds long; unused ones would just be empty filters."""
+    conn = db_conn()
+    rows = conn.execute(
+        "SELECT wcn.remote_id, wcn.name, COUNT(*) AS n FROM budget_transactions t "
+        "JOIN budget_wallet_category_names wcn ON wcn.remote_id = t.wallet_category_remote_id "
+        "WHERE t.deleted_at IS NULL GROUP BY wcn.remote_id, wcn.name ORDER BY n DESC, wcn.name"
+    ).fetchall()
+    conn.close()
+    return [{"id": r[0], "name": r[1]} for r in rows]
 
 
 def upsert_wallet_category_name(remote_id, name, conn=None):

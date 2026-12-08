@@ -83,6 +83,12 @@ export function listCategories(kind?: "fixed" | "variable", includeArchived = fa
   return apiClient.get<{ items: Category[] }>(`/api/budget/categories${qs}`).then((r) => r.items);
 }
 
+export type WalletCategory = { id: string; name: string };
+
+export function listWalletCategories() {
+  return apiClient.get<{ items: WalletCategory[] }>("/api/budget/wallet-categories").then((r) => r.items);
+}
+
 export function createCategory(input: {
   name: string;
   kind: "fixed" | "variable";
@@ -194,6 +200,7 @@ export function runSetup(input: SetupInput) {
 
 export type TransactionsQuery = {
   categoryId?: number;
+  walletCategoryId?: string;
   walletId?: number;
   direction?: TransactionDirection;
   from?: string;
@@ -206,6 +213,7 @@ export async function listTransactions(query: TransactionsQuery = {}): Promise<T
   const params = new URLSearchParams();
   if (query.categoryId !== undefined) params.set("categoryId", String(query.categoryId));
   if (query.walletId !== undefined) params.set("walletId", String(query.walletId));
+  if (query.walletCategoryId !== undefined) params.set("walletCategoryId", query.walletCategoryId);
   if (query.direction) params.set("direction", query.direction);
   if (query.from) params.set("from", query.from);
   if (query.to) params.set("to", query.to);

@@ -12,9 +12,9 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { Skeleton } from "@/components/Skeleton";
 import { SwipeableRow } from "@/components/SwipeableRow";
 import { useBudgetRevision } from "@/features/budget/BudgetProvider";
-import { deleteTransaction, listCategories, listTransactions, listWallets } from "@/features/budget/api";
+import { deleteTransaction, listTransactions, listWalletCategories, listWallets, type WalletCategory } from "@/features/budget/api";
 import { TransactionSheet } from "@/features/budget/components/TransactionSheet";
-import type { Category, Transaction, TransactionDirection, Wallet } from "@/features/budget/types";
+import type { Transaction, TransactionDirection, Wallet } from "@/features/budget/types";
 import { budgetDayKey, formatBudgetDayHeader, formatBudgetTime } from "@/features/budget/utils/budgetDate";
 import { usePagedResource } from "@/hooks/usePagedResource";
 import { AnimatedListItem, PressableScale } from "@/theme/motion";
@@ -54,14 +54,14 @@ export default function TransactionsScreen() {
   const [addSheetVisible, setAddSheetVisible] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
 
-  const [categories, setCategories] = useState<Category[]>([]);
+  const [categories, setCategories] = useState<WalletCategory[]>([]);
   const [wallets, setWallets] = useState<Wallet[]>([]);
-  const [categoryFilter, setCategoryFilter] = useState<number | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [walletFilter, setWalletFilter] = useState<number | null>(null);
   const [directionFilter, setDirectionFilter] = useState<TransactionDirection | "all">("all");
 
   useEffect(() => {
-    listCategories().then(setCategories).catch(() => {});
+    listWalletCategories().then(setCategories).catch(() => {});
     listWallets().then(setWallets).catch(() => {});
   }, []);
 
@@ -70,7 +70,7 @@ export default function TransactionsScreen() {
       listTransactions({
         limit: PAGE_SIZE,
         offset,
-        categoryId: categoryFilter ?? undefined,
+        walletCategoryId: categoryFilter ?? undefined,
         walletId: walletFilter ?? undefined,
         direction: directionFilter === "all" ? undefined : directionFilter,
       }),

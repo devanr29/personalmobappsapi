@@ -203,3 +203,16 @@ def test_batch_writes_share_one_connection_and_dont_autocommit(repo, period_id):
     row = repo.create_transaction(3_000, "expense", wallet_id=wallet["id"], period_id=period_id)
     assert isinstance(row, dict) and row["amount"] == 3_000
     assert repo.get_transaction(row["id"]) is not None
+
+
+def test_get_transactions_filters_by_wallet_category(repo, period_id):
+    repo.upsert_wallet_category_name("wc-food", "Food")
+    repo.upsert_wallet_category_name("wc-fuel", "Fuel")
+    repo.upsert_wallet_category_name("wc-unused", "Unused")
+    repo.create_transaction(1_000, "expense", period_id=period_id, wallet_category_remote_id="wc-food")
+    repo.create_transaction(2_000, "expense", period_id=period_id, wallet_category_remote_id="wc-food")
+    repo.create_transaction(3_000, "expense", period_id=period_id, wallet_category_remote_id="wc-fuel")
+
+    items, total = repo.get_transactions(wallet_category_remote_id="wc-food")
+    assert total == 2 and {t["amount"] for t in items} == {1_000, 2_000}
+    assert repo.get_used_wallet_categories() == [{"id": "wc-food", "name": "Food"}, {"id": "wc-fuel", "name": "Fuel"}]
