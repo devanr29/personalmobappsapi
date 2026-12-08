@@ -3,6 +3,28 @@ and derived live from the ledger (features/budget/service.py), not by
 reading a stale bot_state blob — so there's nothing left to mock here.
 Full CRUD-level coverage of the underlying computation lives in
 tests/test_budget_service.py, which isolates its own throwaway DB."""
+import importlib
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _fresh_db(tmp_path, monkeypatch):
+    """A throwaway SQLite DB per test — otherwise these hit whatever
+    bot.db sits in the working directory, schema or not."""
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "test.db"))
+    monkeypatch.setenv("DATABASE_URL", "")
+    import db as db_module
+    import database as database_module
+    import features.budget.repo as repo_module
+    modules = (db_module, database_module, repo_module)
+    for m in modules:
+        importlib.reload(m)
+    database_module.init_db()
+    yield
+    monkeypatch.undo()
+    for m in modules:
+        importlib.reload(m)
 
 
 def test_breakdown_returns_null_when_no_wallets_configured(client, auth_headers):

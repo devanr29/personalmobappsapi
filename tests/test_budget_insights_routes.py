@@ -46,8 +46,17 @@ def test_daily_series_length_equals_elapsed_days(budget_env):
     assert len(data["daily"]) == data["period"]["elapsedDays"]
 
 
-def test_zero_spend_mid_period_day_present_with_zero(budget_env):
+def test_zero_spend_mid_period_day_present_with_zero(budget_env, monkeypatch):
+    import datetime
+
+    import config
+    import features.budget.periods as periods_module
+
     service, repo = budget_env
+    # Pin the clock so the July dates below fall inside the current period.
+    fake_now = datetime.datetime(2026, 7, 30, 9, 0)
+    for m in (service, periods_module, config):
+        monkeypatch.setattr(m, "now_jkt", lambda: fake_now)
     wallet = repo.create_wallet("Cash", opening_balance=1_000_000, is_default=True)
     period = service.build_period_view()
     repo.create_transaction(10_000, "expense", wallet_id=wallet["id"], period_id=period["period_id"],

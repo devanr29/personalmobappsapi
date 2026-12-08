@@ -59,7 +59,7 @@ def test_existing_bot_state_rows_survive_a_run_against_a_real_db_copy(tmp_path):
     or alters the existing ones."""
     import os
     real_db = os.path.join(os.path.dirname(os.path.dirname(__file__)), "bot.db")
-    if not os.path.exists(real_db):
+    if not os.path.exists(real_db) or os.path.getsize(real_db) == 0:
         pytest.skip("no real bot.db present in this environment")
 
     db_copy = tmp_path / "bot_copy.db"
