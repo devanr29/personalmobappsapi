@@ -1,6 +1,6 @@
 """Free-form budget questions, answered from the ledger.
 
-agent.py answers first: a Gemini tool-calling loop over read-only lookups
+agent.py answers first: a Claude (then Gemini) tool-calling loop over read-only lookups
 and a calculator, so any budget question can be answered. When it can't
 produce a grounded answer (model down, timeout, ungrounded figures), the
 fixed menu below answers instead, in three steps:

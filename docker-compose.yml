@@ -33,7 +33,9 @@ services:
         # db.py opens its connection pool at import time, so Postgres must be
         # accepting connections before gunicorn boots.
         condition: service_healthy
-    mem_limit: 768m
+    # Headroom for `claude -p` (a ~250MB process per budget AI call) plus
+    # the per-question MCP tool server.
+    mem_limit: 1280m
 
   caddy:
     image: caddy:2

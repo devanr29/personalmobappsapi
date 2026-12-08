@@ -31,3 +31,11 @@ def client(app):
 @pytest.fixture
 def auth_headers():
     return {"Authorization": f"Bearer {MOBILE_API_TOKEN}"}
+
+
+@pytest.fixture(autouse=True)
+def _no_real_claude(monkeypatch):
+    """Never shell out to the real `claude -p` from tests; tests that cover
+    the Claude path patch claude_cli.run themselves."""
+    from ai import claude_cli
+    monkeypatch.setattr(claude_cli, "available", lambda: False)

@@ -19,7 +19,7 @@ from features.budget.ai import llm
 
 _CACHE_KEY = "budget_ai_summary"
 # Bump to invalidate every cached summary after a prompt change.
-_PROMPT_VERSION = 1
+_PROMPT_VERSION = 2
 # The model sees at most this many facts — more makes an 8B model ramble
 # and start merging figures.
 _MAX_FACTS = 8

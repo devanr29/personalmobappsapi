@@ -1,5 +1,5 @@
 """The only place the budget AI layer talks to a model. narrate() hands
-groq_complete a list of pre-computed facts (facts.py) and an instruction,
+the model (Claude via `claude -p`, else Groq -> Gemini) a list of pre-computed facts (facts.py) and an instruction,
 then refuses the reply unless every rupiah figure and percentage in it
 traces back to one of those facts. A refused or failed call returns None
 and every caller falls back to the facts' own text, so the model being
@@ -7,7 +7,9 @@ down, rate-limited, or making a number up never produces a wrong figure
 on screen — at worst it produces a plainer one."""
 import re
 
+from ai import claude_cli
 from ai.groq_client import groq_complete
+from config import MODEL_CLAUDE_NARRATE
 from tracer import logger
 
 _SHORTHAND = re.compile(r"(?i)(?:rp\.?\s*)?(\d+(?:[.,]\d+)?)\s*(k|rb|ribu|jt|juta)\b")
@@ -26,7 +28,7 @@ _SYSTEM_PROMPT = (
     "Rules: use only the FACTS; copy every amount and percentage exactly as written in the FACTS; "
     "never add, subtract, average, round or estimate numbers yourself; never invent categories, "
     "merchants or amounts; if the FACTS do not answer something, say so plainly. "
-    "Be warm, direct and brief. No preamble, no sign-off, no markdown headings."
+    "Always write in English. Be warm, direct and brief. No preamble, no sign-off, no markdown headings."
 )
 
 
@@ -74,6 +76,16 @@ def ungrounded_figures(reply: str, allowed_money: set, allowed_pct: set) -> list
     return bad
 
 
+def complete(system_prompt: str, user_prompt: str, max_tokens: int = 400, temperature: float = 0.3) -> str:
+    """Claude first; Groq (-> Gemini) when the CLI is missing, down or errors."""
+    if claude_cli.available():
+        try:
+            return claude_cli.complete(system_prompt, user_prompt, model=MODEL_CLAUDE_NARRATE)
+        except Exception as e:  # any failure here must fall back, not break the feature
+            logger.warning(f"budget ai: claude failed, falling back to groq: {e}")
+    return groq_complete(system_prompt, user_prompt, max_tokens=max_tokens, temperature=temperature)
+
+
 def narrate(facts: list, instruction: str, max_tokens: int = 400):
     """The model's phrasing of `facts` per `instruction`, or None when
     there are no facts, the call fails, or the reply isn't grounded."""
@@ -81,7 +93,7 @@ def narrate(facts: list, instruction: str, max_tokens: int = 400):
         return None
     facts_block = "\n".join(f"- {f['text']}" for f in facts)
     try:
-        reply = groq_complete(
+        reply = complete(
             _SYSTEM_PROMPT,
             f"FACTS:\n{facts_block}\n\nTASK: {instruction}",
             max_tokens=max_tokens,

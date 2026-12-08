@@ -10,6 +10,18 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends tzdata \
     && rm -rf /var/lib/apt/lists/*
 
+# Claude Code CLI for the budget AI (`claude -p`, ai/claude_cli.py). Native
+# build, pinned; auth comes from CLAUDE_CODE_OAUTH_TOKEN in .env.
+ARG CLAUDE_CODE_VERSION=2.1.337
+ENV PATH="/root/.local/bin:${PATH}" \
+    DISABLE_AUTOUPDATER=1
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl ca-certificates \
+    && curl -fsSL https://claude.ai/install.sh | bash -s ${CLAUDE_CODE_VERSION} \
+    && claude --version \
+    && apt-get purge -y curl && apt-get autoremove -y \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 COPY requirements.txt .

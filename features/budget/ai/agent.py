@@ -1,33 +1,43 @@
-"""Free-form budget questions answered by a Gemini tool-calling loop.
+"""Free-form budget questions answered by a tool-calling model.
 
-The model gets read-only tools over the ledger (TOOLS below) plus a
-calculator, calls whatever it needs, then answers. Two guarantees hold
-regardless of what the model does:
+Claude (`claude -p`, tools served by mcp_server.py) answers first; when
+the CLI is missing, down or can't produce a grounded answer, the Gemini
+loop below gets a turn. Either model gets read-only tools over the ledger
+(TOOLS below) plus a calculator, calls whatever it needs, then answers.
+Two guarantees hold regardless of what the model does:
 
 1. read-only — every tool wraps a repo/service getter; nothing that writes
    is reachable from here (tests/test_budget_ai_agent.py checks the ledger
    is unchanged after every tool runs).
 2. grounded numbers — the reply may only quote figures that appeared in a
    tool result, a calculate() result or the question itself
-   (llm.ungrounded_figures). One corrective round is allowed; after that,
+   (llm.ungrounded_figures). Replies must also be English (not_english).
+   One corrective round is allowed; after that,
    or on any error, timeout or round limit, answer() returns None and
    qa.py falls back to the fixed query menu."""
 import ast
 import datetime
 import json
 import operator
+import os
 import re
+import sys
+import tempfile
 import time
 
 from google.genai import types
 
-from config import MODEL_BUDGET_AGENT, MODEL_FALLBACK, gemini_client, now_jkt
+from ai import claude_cli
+from config import MODEL_BUDGET_AGENT, MODEL_CLAUDE_AGENT, MODEL_FALLBACK, gemini_client, now_jkt
 from features.budget import repo
 from features.budget.ai import llm
 from tracer import logger
 
 MAX_ROUNDS = 6
 DEADLINE_SECONDS = 45
+CLAUDE_TIMEOUT_SECONDS = 90
+_MCP_PREFIX = "mcp__budget__"
+_MCP_SERVER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mcp_server.py")
 _MAX_ROWS = 50
 # Transactions scanned per lookup before filtering/aggregating in Python —
 # a period is ~100-200 rows, so this only bites on unbounded date ranges.
@@ -45,14 +55,48 @@ Rules:
 - Never invent transactions, categories, merchants or amounts.
 - If the data can't answer the question, say what it does show.
 - When a question involves assumptions (e.g. whether today counts), state the one you used.
-- Reply in the language the question is asked in. 1 to 4 short sentences, warm and direct,
+- Always reply in English, even when the question or the data (category names, notes)
+  is in Indonesian. 1 to 4 short sentences, warm and direct,
   no preamble, no markdown headings."""
+
+# Appended to the question itself: a system-prompt rule alone loses to an
+# Indonesian question.
+_ENGLISH = "\n\n(Answer in English only, with no note about the language. Do not repeat the answer in another language.)"
 
 _CORRECTION = (
     "Your answer quoted figures that appear in no tool result: {bad}. "
     "Use the calculate tool for any derived number and quote only tool results. "
     "Answer the question again."
 )
+_LANGUAGE_CORRECTION = (
+    "Your answer was not in English. Rewrite the same answer in English only, "
+    "with no note about the language."
+)
+
+# Common Indonesian function words. Three or more distinct ones means the
+# reply isn't English — category names like 'Lain lain' never hit these.
+_INDONESIAN = frozenset(
+    "yang dan tidak belum sudah kamu anda saya untuk dari ini itu ada bisa kalau jika "
+    "sekitar dengan atau juga masih akan harus sampai karena tapi tetapi agar adalah di ke "
+    "pada dalam hanya lebih kita kami sebesar total".split()
+)
+
+
+def not_english(reply: str) -> bool:
+    words = set(re.findall(r"[a-z]+", reply.lower()))
+    return len(words & _INDONESIAN) >= 3
+
+
+def _problem(reply, money, pct):
+    """The correction to send for `reply`, or None when it can be returned."""
+    bad = llm.ungrounded_figures(reply, money, pct)
+    if bad:
+        logger.warning(f"budget agent reply ungrounded {bad}: {reply!r}")
+        return _CORRECTION.format(bad=", ".join(str(b) for b in bad))
+    if not_english(reply):
+        logger.warning(f"budget agent reply not in English: {reply!r}")
+        return _LANGUAGE_CORRECTION
+    return None
 
 
 # ================================================================
@@ -433,9 +477,78 @@ def _summary(name, args, result):
     return f"Looked up {name}({shown})"
 
 
+def _result(reply, trace, model):
+    return {
+        "answer": reply,
+        "query": {"query": "agent", "category": None, "amount": None},
+        "facts": [{"key": f"tool:{i}:{t['name']}", "text": t["summary"]}
+                  for i, t in enumerate(trace)],
+        "tools": [{"name": t["name"], "args": t["args"]} for t in trace],
+        "model": model,
+        "source": "ai",
+    }
+
+
 def answer(question: str, view=None):
-    """{answer, query, facts, tools, source: 'ai'}, or None when the agent
-    couldn't produce a grounded answer (caller falls back)."""
+    """{answer, query, facts, tools, source: 'ai'}, or None when neither
+    agent produced a grounded answer (caller falls back)."""
+    if claude_cli.available():
+        result = _answer_claude(question)
+        if result:
+            return result
+    return _answer_gemini(question, view)
+
+
+def _absorb(run, trace, money, pct):
+    """Fold one Claude run's tool calls into the trace and grounding sets."""
+    for call in run.tool_calls:
+        name = call.name.removeprefix(_MCP_PREFIX)
+        try:
+            result = json.loads(call.result)
+        except ValueError:
+            result = {"error": call.result[:200] or "no result"}
+        if not isinstance(result, dict):
+            result = {"result": result}
+        _collect_numbers(result, money, pct)
+        trace.append({"name": name, "args": call.input, "summary": _summary(name, call.input, result)})
+
+
+def _answer_claude(question: str):
+    """The Claude agent: one run, plus one resumed correction round when
+    the reply quotes figures no tool returned. None on failure."""
+    system = _SYSTEM_PROMPT.format(today=now_jkt().strftime("%A %Y-%m-%d"))
+    servers = {"budget": {"command": sys.executable, "args": [_MCP_SERVER]}}
+    allowed = [_MCP_PREFIX + name for name in TOOLS]
+    money, pct = set(), set()
+    _question_numbers(question, money, pct)
+    trace = []
+    started = time.monotonic()
+    prompt, session = question + _ENGLISH, None
+    try:
+        for attempt in range(2):
+            remaining = CLAUDE_TIMEOUT_SECONDS - (time.monotonic() - started)
+            if remaining < 5:
+                logger.warning("budget agent (claude): deadline reached")
+                return None
+            run = claude_cli.run(prompt, model=MODEL_CLAUDE_AGENT, system_prompt=system,
+                                 mcp_servers=servers, allowed_tools=allowed, resume=session,
+                                 persist=True, timeout=remaining, cwd=tempfile.gettempdir())
+            _absorb(run, trace, money, pct)
+            if not run.text:
+                return None
+            prompt = _problem(run.text, money, pct)
+            if prompt is None:
+                return _result(run.text, trace, f"claude:{MODEL_CLAUDE_AGENT}")
+            session = run.session_id
+            if not session:
+                return None
+    except Exception as e:  # any failure here must fall back, not break the feature
+        logger.warning(f"budget agent (claude) failed: {e}")
+    return None
+
+
+def _answer_gemini(question: str, view=None):
+    """The Gemini agent loop."""
     ctx = _Context(view)
     config = types.GenerateContentConfig(
         system_instruction=_SYSTEM_PROMPT.format(today=now_jkt().strftime("%A %Y-%m-%d")),
@@ -444,7 +557,7 @@ def answer(question: str, view=None):
         thinking_config=types.ThinkingConfig(thinking_level="low"),
         temperature=0.2,
     )
-    contents = [types.Content(role="user", parts=[types.Part.from_text(text=question)])]
+    contents = [types.Content(role="user", parts=[types.Part.from_text(text=question + _ENGLISH)])]
     money, pct = set(), set()
     _question_numbers(question, money, pct)
     trace = []
@@ -475,23 +588,13 @@ def answer(question: str, view=None):
                 reply = (response.text or "").strip()
                 if not reply:
                     return None
-                bad = llm.ungrounded_figures(reply, money, pct)
-                if not bad:
-                    return {
-                        "answer": reply,
-                        "query": {"query": "agent", "category": None, "amount": None},
-                        "facts": [{"key": f"tool:{i}:{t['name']}", "text": t["summary"]}
-                                  for i, t in enumerate(trace)],
-                        "tools": [{"name": t["name"], "args": t["args"]} for t in trace],
-                        "model": model,
-                        "source": "ai",
-                    }
-                logger.warning(f"budget agent reply ungrounded {bad}: {reply!r}")
+                correction = _problem(reply, money, pct)
+                if correction is None:
+                    return _result(reply, trace, model)
                 if corrected:
                     return None
                 corrected = True
-                contents.append(types.Content(role="user", parts=[types.Part.from_text(
-                    text=_CORRECTION.format(bad=", ".join(str(b) for b in bad)))]))
+                contents.append(types.Content(role="user", parts=[types.Part.from_text(text=correction)]))
                 continue
 
             parts = []
