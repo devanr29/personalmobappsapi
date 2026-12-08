@@ -43,13 +43,13 @@ export function TodayHero({ today, summary }: { today: TodayCard | null; summary
       {today ? (
         <HeroCard
           label={isOver ? "Over today’s budget" : "Left to spend today"}
-          value={<AnimatedCurrency value={Math.abs(today.remainingToday)} variant="hero" style={{ color: theme.colors.onAccent }} />}
+          value={<AnimatedCurrency value={Math.abs(today.remainingToday)} variant="display" style={{ color: theme.colors.onAccent }} />}
           sub={`Spent ${formatRupiah(today.spend)} of ${formatRupiah(today.allowance)}`}
         />
       ) : (
         <HeroCard
           label="Per day until payday"
-          value={<AnimatedCurrency value={summary.dailyBudget} variant="hero" style={{ color: theme.colors.onAccent }} />}
+          value={<AnimatedCurrency value={summary.dailyBudget} variant="display" style={{ color: theme.colors.onAccent }} />}
           sub={`${summary.daysToPayday} days to go`}
         />
       )}

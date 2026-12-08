@@ -138,7 +138,7 @@ function HomeContent({ data, onCompleteTask }: { data: HomeResponse; onCompleteT
             {budget ? (
               <HeroCard
                 label="Safe to spend today"
-                value={<AnimatedCurrency value={budget.dailyBudget} variant="hero" style={{ color: theme.colors.onAccent }} />}
+                value={<AnimatedCurrency value={budget.dailyBudget} variant="display" style={{ color: theme.colors.onAccent }} />}
                 sub={`${budget.daysToPayday} days to payday`}
                 onPress={() => router.push("/budget")}
               />

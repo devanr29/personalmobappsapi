@@ -31,7 +31,7 @@ export const neutralLight: NineStepRamp = {
   300: "#45444a", // tone "secondary"
   400: "#5c5b61",
   500: "#6b6a70", // tone "muted": 5.3:1 on white
-  600: "#a3a2a8", // tone "faint": placeholders and decoration only
+  600: "#727177", // tone "faint": 4.8:1 on white
   700: "#cfcfd4",
   800: "#e8e8ec", // tracks, hairlines
   900: "#f6f6f6", // surfaceMuted / chip fill
@@ -44,7 +44,7 @@ export const neutralDark: NineStepRamp = {
   300: "#c8c8ce",
   400: "#a9a8af",
   500: "#8e8d94", // muted: 6.0:1 on #121214
-  600: "#6e6d74",
+  600: "#85848b", // faint: 5.0:1 on #121214
   700: "#4a4950",
   800: "#333238",
   900: "#232226",
@@ -76,10 +76,6 @@ export const blueLight: NineStepRamp = {
   900: "#eef1fe",
 };
 
-// Back-compat alias. Some call sites read the static ramp before a mode is known.
-export const neutral = neutralDark;
-export const accentRamp = blueDark;
-
 // Fixed brand roles, the same in both modes (lime always carries ink).
 export const brand = {
   blue: "#365ff8",
@@ -90,9 +86,10 @@ export const brand = {
 export const lightColors = {
   text: "#1d1c1e",
   divider: "rgba(29,28,30,.08)",
-  positive: "#1f9d6b",
-  negative: "#e5603b",
-  tight: "#c98f1c",
+  // Status colors are also used as text, so each one passes 4.5:1 on white (4.4+ on #f6f6f6).
+  positive: "#178257",
+  negative: "#c24a1b",
+  tight: "#8f6209",
   accent: brand.blue,
   onAccent: "#ffffff",
   // Primary action fill (the ink pill). It inverts in dark mode so it stays the strongest element.
@@ -123,9 +120,6 @@ export const darkColors = {
   tileTint: "#22243a",
   surfaceMuted: "#26252a",
 } as const;
-
-// Back-compat named export, for call sites that need a color before a mode is known.
-export const colors = lightColors;
 
 export const lightGround = { bg: "#ffffff", surface: "#ffffff" } as const;
 export const darkGround = { bg: "#121214", surface: "#1d1c1e" } as const;
@@ -232,11 +226,13 @@ export const motion = {
 } as const;
 
 // Chart palette. Sequential = the blue ramp (pale to saturated, the same in both
-// modes because it encodes magnitude). Categorical = blue + lavenderStrong.
-// Lime is allowed only as a highlight bar on an ink/blue track (1.19:1 on white).
+// modes because it encodes magnitude). Categorical = blue + the mode's text
+// color (ink / near-white). They differ in lightness, not just hue, so the pair
+// survives every color-vision deficiency, and both are >= 5:1 on their ground. Blue +
+// lavender/violet was rejected: both are bluish, and they merge under deutan/protan
+// vision. Lime is allowed only as a highlight on an ink/blue track (1.19:1 on white).
 export const chart = {
   sequential: [blueDark[300], blueDark[400], blueDark[500], blueDark[600], blueDark[700]] as const,
-  categoricalSecondary: "#9a8cf0",
 } as const;
 
 // Icon-tile fills. v4 replaces the 5 colorful hues with the reference's 3 fills

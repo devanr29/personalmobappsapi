@@ -394,7 +394,7 @@ function WalletStrip({ wallets }: { wallets: Wallet[] }) {
                 <Text variant="label" tone="muted" numberOfLines={1}>
                   {w.name}
                 </Text>
-                <Text variant="heading" numeric style={{ color: w.balance < 0 ? theme.status.short : theme.colors.text }}>
+                <Text variant="heading" numeric numberOfLines={1} adjustsFontSizeToFit style={{ color: w.balance < 0 ? theme.status.short : theme.colors.text }}>
                   {formatRupiah(w.balance)}
                 </Text>
               </Stack>
@@ -443,7 +443,7 @@ function sortBills(bills: Bill[], stillOwed: Set<number>): Bill[] {
 
 function Composition({ breakdown }: { breakdown: BudgetBreakdown }) {
   const theme = useTheme();
-  const [accent, amber] = theme.chart.categorical;
+  const [accent, second] = theme.chart.categorical;
 
   return (
     <Card>
@@ -452,13 +452,13 @@ function Composition({ breakdown }: { breakdown: BudgetBreakdown }) {
         <StackedBar
           segments={[
             { value: Math.max(0, breakdown.freeMoney), color: accent },
-            { value: Math.max(0, breakdown.totalDeductions), color: amber },
+            { value: Math.max(0, breakdown.totalDeductions), color: second },
           ]}
           total={breakdown.remaining}
         />
         <HStack gap={4}>
           <LegendSwatch color={accent} label="Free" amount={breakdown.freeMoney} />
-          <LegendSwatch color={amber} label="Deductions" amount={breakdown.totalDeductions} />
+          <LegendSwatch color={second} label="Deductions" amount={breakdown.totalDeductions} />
         </HStack>
       </Stack>
     </Card>

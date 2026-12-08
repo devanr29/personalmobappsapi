@@ -35,7 +35,7 @@ export function StatCard({ IconComponent, value, valueVariant = "bigNumber", val
     <Card variant={resolved} style={{ flex: 1 }}>
       <Stack gap={3}>
         <HStack align="flex-start" justify="space-between" gap={2}>
-          <Text variant="label" tone="muted" style={{ flex: 1 }}>
+          <Text variant="label" tone="muted" numberOfLines={2} style={{ flex: 1 }}>
             {label}
           </Text>
           {onPress ? (

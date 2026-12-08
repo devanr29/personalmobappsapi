@@ -292,3 +292,23 @@ Each phase is one commit and can ship on its own, since R0 already makes everyth
 - **Charts on light**: the current chart palette was validated only on dark grounds. R7 re-runs the validator on both.
 - **Dark mode is designed, not sampled.** The reference has none, so dark values are a proposal. Review them on the device.
 - Brand: none of the reference's name, logo or copy is used.
+
+## 10. Implementation notes (2026-12-08, branch `ui-redesign-v4`)
+
+One commit per phase: R0 89a060d · R1 3ffd426 · R2 c4b255f · R3 1d22ab6 · R4 65f319e · R5 e68a0ce · R6 406f028 · R7 (polish).
+
+Verified: `tsc --noEmit`, `expo lint` (0 warnings), `expo export --platform android` all pass.
+**Not verified on a device**, so feel, layout at real sizes, and dark mode still need a check on the phone.
+
+Where the build differs from the plan above, and why:
+- **Home chips** filter by section (All · Tasks · Money · Inspiration), not by date. Home only has today's data.
+- **Hero pager** has 2 pages (tasks, safe to spend). Next event moved to the lavender stat tile so it isn't shown twice.
+- **Calendar legend** is a key, not a set of filters. With one event source, filters would hide almost nothing. The "synced with" source chip was skipped.
+- **Calendar**: event dots are removed (range pills show the days with events, and counts stay in the screen-reader label).
+- **Chart second color** = the mode's text color (ink / near-white), not lavender. Blue and lavender merge under deutan/protan vision.
+- **Status colors** (positive / negative / tight) and **faint text** were darkened to pass 4.5:1 on white. Dark faint was lightened.
+- **Money heroes** use the 32px display size, not 44px hero. 8-digit Rupiah amounts overflow at 44px. Task counts keep 44px.
+- **Haptics are opt-in** on PressableScale. They fire on commits (selection change, task done, page settle, sync), not on every press.
+- **Chat**: removed the attach and voice icons, which had no handlers.
+- **Dark mode**: the AskBar sparkle uses brand blue (lime on the light pill would be invisible).
+- Outfit is imported per weight (5 of 9), which saves about 220KB.

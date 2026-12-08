@@ -53,6 +53,7 @@ export interface Theme {
   status: Record<StatusLevel, string>;
   chart: {
     sequential: typeof chart.sequential;
+    /** Second categorical series: the mode's text color (see tokens.ts chart). */
     categoricalSecondary: string;
     track: string;
     axis: string;
@@ -96,9 +97,10 @@ function resolveTheme(config: ThemeConfig): Theme {
     },
     chart: {
       ...chart,
+      categoricalSecondary: palette.text,
       track: resolvedNeutral[800],
       axis: resolvedNeutral[700],
-      categorical: [palette.accent, isDark ? palette.lavenderStrong : chart.categoricalSecondary],
+      categorical: [palette.accent, palette.text],
     },
     tile: isDark ? tileDark : tileLight,
     glassFallback: `${ground.surface}eb`, // ~92% opacity

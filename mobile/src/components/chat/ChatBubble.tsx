@@ -185,7 +185,7 @@ function DeductionBreakdown({ items }: { items: ChatBudgetData["deductionBreakdo
 
 function BudgetBubble({ data }: { data: ChatBudgetData }) {
   const theme = useTheme();
-  const [accent, amber] = theme.chart.categorical;
+  const [accent, second] = theme.chart.categorical;
   const statusColor = theme.status[data.statusLevel];
 
   return (
@@ -200,7 +200,7 @@ function BudgetBubble({ data }: { data: ChatBudgetData }) {
       <StackedBar
         segments={[
           { value: Math.max(0, data.free), color: accent },
-          { value: Math.max(0, data.deductions), color: amber },
+          { value: Math.max(0, data.deductions), color: second },
         ]}
         total={data.remaining}
         thickness={6}
