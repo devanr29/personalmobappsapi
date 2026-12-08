@@ -32,7 +32,7 @@ export function TypingIndicator() {
         borderTopLeftRadius: theme.radius.lg,
         borderTopRightRadius: theme.radius.lg,
         borderBottomRightRadius: theme.radius.lg,
-        borderBottomLeftRadius: theme.radius.sm,
+        borderBottomLeftRadius: theme.spacing[1],
       }}
       accessibilityLabel="Assistant is typing"
     >

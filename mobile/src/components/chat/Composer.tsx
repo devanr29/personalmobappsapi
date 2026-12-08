@@ -1,5 +1,5 @@
 import type { Icon } from "phosphor-react-native";
-import { Microphone, Paperclip, PaperPlaneRight } from "phosphor-react-native";
+import { PaperPlaneRight } from "phosphor-react-native";
 import { ScrollView, TextInput } from "react-native";
 
 import { QuickChip } from "./QuickChip";
@@ -24,22 +24,22 @@ export function Composer({ value, onChangeText, onSend, quickChips, onQuickChip,
   return (
     <GlassSurface style={{ borderTopWidth: 1, borderTopColor: theme.colors.divider }}>
       <Stack py={3} gap={3}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: theme.spacing[4], gap: theme.spacing[2] }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: theme.spacing[5], gap: theme.spacing[2] }}>
           {quickChips.map((chip) => (
             <QuickChip key={chip.label} label={chip.label} IconComponent={chip.IconComponent} onPress={() => onQuickChip(chip.message)} />
           ))}
         </ScrollView>
 
-        <HStack align="center" gap={3} px={4}>
+        <HStack align="flex-end" gap={2} px={5}>
           <HStack
             flex={1}
             align="center"
             gap={2}
-            py={2}
-            px={4}
-            radius="pill"
-            bg={theme.colors.bg}
-            style={{ borderWidth: 1, borderColor: theme.colors.divider }}
+            py={3}
+            px={5}
+            radius="lg"
+            bg={theme.colors.surfaceMuted}
+            style={{ minHeight: 48 }}
           >
             <TextInput
               value={value}
@@ -51,12 +51,6 @@ export function Composer({ value, onChangeText, onSend, quickChips, onQuickChip,
               maxLength={maxLength}
               accessibilityLabel="Message input"
             />
-            <PressableScale accessibilityRole="button" accessibilityLabel="Attach a file" hitSlop={8}>
-              <Paperclip size={18} color={theme.colors.neutral[400]} />
-            </PressableScale>
-            <PressableScale accessibilityRole="button" accessibilityLabel="Record a voice message" hitSlop={8}>
-              <Microphone size={18} color={theme.colors.neutral[400]} />
-            </PressableScale>
           </HStack>
 
           <PressableScale
@@ -65,16 +59,15 @@ export function Composer({ value, onChangeText, onSend, quickChips, onQuickChip,
             accessibilityRole="button"
             accessibilityLabel="Send message"
             style={{
-              width: 42,
-              height: 42,
+              width: 48,
+              height: 48,
               borderRadius: theme.radius.full,
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: theme.colors.accent,
-              opacity: canSend ? 1 : 0.5,
+              backgroundColor: canSend ? theme.colors.highlight : theme.colors.surfaceMuted,
             }}
           >
-            <PaperPlaneRight size={18} weight="fill" color={theme.colors.bg} />
+            <PaperPlaneRight size={20} weight="fill" color={canSend ? theme.colors.onHighlight : theme.colors.neutral[600]} />
           </PressableScale>
         </HStack>
       </Stack>

@@ -260,18 +260,17 @@ export function ChatBubble({ message }: { message: ChatMessage }) {
   return (
     <Stack
       accessibilityLabel={accessibilityLabelFor(message)}
-      py={2}
-      px={3}
-      bg={isUser ? theme.colors.accentRamp[800] : theme.colors.surface}
+      py={3}
+      px={4}
+      bg={isUser ? theme.colors.ink : theme.colors.surfaceMuted}
       style={{
         alignSelf: isUser ? "flex-end" : "flex-start",
         maxWidth: "86%",
-        ...bubbleRadius(message.role, theme.radius.lg, theme.radius.sm),
-        ...(isUser ? {} : theme.elevation.sm),
+        ...bubbleRadius(message.role, theme.radius.lg, theme.spacing[1]),
       }}
     >
       {isUser ? (
-        <Text variant="body" style={{ color: theme.colors.accentRamp[100] }} selectable>
+        <Text variant="body" style={{ color: theme.colors.onInk }} selectable>
           {message.text}
         </Text>
       ) : message.kind === "task" && message.data ? (

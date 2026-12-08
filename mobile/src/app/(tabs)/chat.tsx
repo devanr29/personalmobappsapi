@@ -4,12 +4,13 @@ import { useEffect, useRef } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { Button } from "@/components/Button";
 import { GlassSurface } from "@/components/GlassSurface";
 import { ChatBubble } from "@/components/chat/ChatBubble";
 import { Composer } from "@/components/chat/Composer";
 import { TypingIndicator } from "@/components/chat/TypingIndicator";
 import { useChat } from "@/hooks/useChat";
-import { AnimatedListItem, PressableScale } from "@/theme/motion";
+import { AnimatedListItem } from "@/theme/motion";
 import { HStack, Stack, Text } from "@/theme/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -48,21 +49,21 @@ export default function ChatScreen() {
         keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
       >
         <GlassSurface style={{ borderBottomWidth: 1, borderBottomColor: theme.colors.divider }}>
-          <HStack align="center" gap={3} py={3} px={4}>
+          <HStack align="center" gap={3} py={3} px={5}>
             <View
               style={{
-                width: 38,
-                height: 38,
+                width: 40,
+                height: 40,
                 borderRadius: theme.radius.full,
-                backgroundColor: theme.colors.accentRamp[800],
+                backgroundColor: theme.colors.highlight,
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <Sparkle size={17} weight="fill" color={theme.colors.accentRamp[200]} />
+              <Sparkle size={18} weight="fill" color={theme.colors.onHighlight} />
             </View>
             <Stack flex={1}>
-              <Text variant="cardTitle">Assistant</Text>
+              <Text variant="heading">Nocturne</Text>
               <HStack align="center" gap={1}>
                 <View style={{ width: 6, height: 6, borderRadius: theme.radius.full, backgroundColor: theme.colors.positive }} />
                 <Text variant="caption" tone="muted">
@@ -70,25 +71,21 @@ export default function ChatScreen() {
                 </Text>
               </HStack>
             </Stack>
-            <PressableScale onPress={newChat} accessibilityRole="button" accessibilityLabel="Start a new chat" hitSlop={8}>
-              <Text variant="meta" tone="accent" style={{ fontFamily: theme.fontFamily.medium }}>
-                New Chat
-              </Text>
-            </PressableScale>
+            <Button title="New chat" size="sm" variant="secondary" accessibilityLabel="Start a new chat" onPress={newChat} />
           </HStack>
         </GlassSurface>
 
         <ScrollView
           ref={scrollRef}
           style={{ flex: 1 }}
-          contentContainerStyle={{ padding: theme.spacing[4], paddingTop: theme.spacing[4], gap: theme.spacing[3], flexGrow: 1 }}
+          contentContainerStyle={{ padding: theme.spacing[5], paddingTop: theme.spacing[4], gap: theme.spacing[3], flexGrow: 1 }}
           onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
         >
           {messages.length === 0 && !isAssistantTyping ? (
-            <Stack flex={1} align="center" justify="center" gap={1.5} px={6}>
-              <Sparkle size={22} weight="fill" color={theme.colors.accent} />
-              <Text variant="body" tone="muted" align="center">
-                Ask your assistant anything…
+            <Stack flex={1} justify="center" gap={2}>
+              <Text variant="display">How can I{"\n"}help today?</Text>
+              <Text variant="body" tone="muted">
+                Add a task, set a reminder, check your budget, or just ask. Shortcuts are below.
               </Text>
             </Stack>
           ) : (
@@ -96,8 +93,8 @@ export default function ChatScreen() {
               <Text variant="caption" tone="faint" align="center">
                 Today
               </Text>
-              {messages.map((message, i) => (
-                <AnimatedListItem key={message.id} index={i}>
+              {messages.map((message) => (
+                <AnimatedListItem key={message.id} index={0}>
                   <ChatBubble message={message} />
                 </AnimatedListItem>
               ))}
