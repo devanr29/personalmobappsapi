@@ -31,7 +31,7 @@ _BUDGET_TABLES = [
     "budget_goal_contributions", "budget_alert_prefs", "budget_alert_log",
     "budget_labels", "budget_transaction_labels", "budget_wallet_links",
     "budget_category_payments", "budget_wallet_category_names", "budget_payment_transactions",
-    "budget_profile", "budget_advice",
+    "budget_profile", "budget_advice", "budget_reviews",
 ]
 
 

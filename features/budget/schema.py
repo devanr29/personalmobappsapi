@@ -427,10 +427,28 @@ def _migration_11():
     ]
 
 
+def _migration_12():
+    """End-of-period reviews (features/budget/review.py), one per period.
+    payload is the computed review JSON; applied_at marks the one-tap
+    budget proposal as applied."""
+    return [
+        f"""
+        CREATE TABLE IF NOT EXISTS budget_reviews (
+            id          {_PK},
+            period_id   INTEGER NOT NULL UNIQUE,
+            created_at  TEXT NOT NULL,
+            payload     TEXT NOT NULL,
+            summary     TEXT NOT NULL,
+            applied_at  TEXT
+        )
+        """
+    ]
+
+
 # MIGRATIONS[i] upgrades schema version i -> i+1.
 MIGRATIONS = [
     _migration_0(), _migration_1(), _migration_2(), _migration_3(), _migration_4(), _migration_5(),
-    _migration_6(), _migration_7(), _migration_8(), _migration_9(), _migration_10(), _migration_11(),
+    _migration_6(), _migration_7(), _migration_8(), _migration_9(), _migration_10(), _migration_11(), _migration_12(),
 ]
 BUDGET_SCHEMA_VERSION = len(MIGRATIONS)
 

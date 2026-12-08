@@ -16,6 +16,7 @@ def _no_real_groq(monkeypatch):
     monkeypatch.setattr("features.budget.ai.llm.groq_complete", offline)
     # run_daily_checkin's advice step has its own tests (test_budget_advice.py).
     monkeypatch.setattr("features.budget.advice.run_nightly", lambda now=None: None)
+    monkeypatch.setattr("features.budget.review.run_nightly", lambda now=None: None)
 
 DEFAULT_PREFS = {
     "daily_checkin_enabled": True, "daily_checkin_time": "20:00",

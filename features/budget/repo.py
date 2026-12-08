@@ -1797,3 +1797,82 @@ def day_to_day_spend_between(start, end, name=None, conn=None) -> int:
     if owns_conn:
         conn.close()
     return _int0(row[0])
+
+
+# ================================================================
+# PERIOD REVIEWS — see features/budget/review.py
+# ================================================================
+def category_spend_by_period(period_ids, conn=None) -> list:
+    """Expense spend per (period, category) for the given periods, with the
+    everyday part (_DAY_TO_DAY) split out. Uncategorized rows split by
+    Wallet category name, as everywhere else."""
+    if not period_ids:
+        return []
+    owns_conn = conn is None
+    if owns_conn:
+        conn = db_conn()
+    rows = conn.execute(
+        "SELECT t.period_id, t.category_id, COALESCE(c.name, wcn.name), c.kind, SUM(t.amount), "
+        "SUM(CASE WHEN " + _DAY_TO_DAY + " THEN t.amount ELSE 0 END) "
+        "FROM budget_transactions t "
+        "LEFT JOIN budget_categories c ON c.id = t.category_id "
+        "LEFT JOIN budget_wallet_category_names wcn ON wcn.remote_id = t.wallet_category_remote_id "
+        "WHERE t.deleted_at IS NULL AND t.direction = 'expense' AND t.period_id IN ("
+        + ", ".join("?" for _ in period_ids) + ") "
+        "GROUP BY t.period_id, t.category_id, COALESCE(c.name, wcn.name), c.kind",
+        list(period_ids),
+    ).fetchall()
+    if owns_conn:
+        conn.close()
+    return [{"period_id": r[0], "category_id": r[1], "name": r[2] or "Uncategorized", "kind": r[3],
+             "spend": _int0(r[4]), "everyday": _int0(r[5])} for r in rows]
+
+
+_REVIEW_COLS = "id, period_id, created_at, payload, summary, applied_at"
+
+
+def _review_row(r):
+    review = dict(zip([c.strip() for c in _REVIEW_COLS.split(",")], r))
+    review["payload"] = json.loads(review["payload"])
+    return review
+
+
+def create_review(period_id, payload, summary):
+    """Raises integrity_errors() when the period already has a review."""
+    conn = db_conn()
+    try:
+        conn.execute("INSERT INTO budget_reviews (period_id, created_at, payload, summary) VALUES (?, ?, ?, ?)",
+                     (period_id, str(now_jkt()), json.dumps(payload), summary))
+        conn.commit()
+    finally:
+        conn.close()
+    return get_review_for_period(period_id)
+
+
+def get_review_for_period(period_id):
+    conn = db_conn()
+    row = conn.execute("SELECT " + _REVIEW_COLS + " FROM budget_reviews WHERE period_id = ?", (period_id,)).fetchone()
+    conn.close()
+    return _review_row(row) if row else None
+
+
+def get_review(review_id):
+    conn = db_conn()
+    row = conn.execute("SELECT " + _REVIEW_COLS + " FROM budget_reviews WHERE id = ?", (review_id,)).fetchone()
+    conn.close()
+    return _review_row(row) if row else None
+
+
+def latest_review():
+    conn = db_conn()
+    row = conn.execute("SELECT " + _REVIEW_COLS + " FROM budget_reviews ORDER BY period_id DESC LIMIT 1").fetchone()
+    conn.close()
+    return _review_row(row) if row else None
+
+
+def mark_review_applied(review_id):
+    conn = db_conn()
+    conn.execute("UPDATE budget_reviews SET applied_at = ? WHERE id = ?", (str(now_jkt()), review_id))
+    conn.commit()
+    conn.close()
+    return get_review(review_id)

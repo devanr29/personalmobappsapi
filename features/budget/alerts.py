@@ -207,4 +207,6 @@ def run_daily_checkin(now=None) -> list:
     fired = run_budget_alerts(now=now, checkin=True)
     from features.budget import advice
     advice.run_nightly(now)  # follow up on advice, then maybe add one; never fails the check-in
+    from features.budget import review
+    review.run_nightly(now)  # the period's review on its last day; never fails the check-in
     return fired

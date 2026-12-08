@@ -12,7 +12,7 @@ from features.budget.ai import qa as ai_qa, summary as ai_summary
 from features.budget.errors import BudgetError
 from features.budget.serializers import (
     camel_alert, camel_alert_prefs, camel_bill, camel_budget_breakdown, camel_category, camel_goal,
-    camel_advice, camel_profile, camel_seed_result, camel_transaction, camel_wallet,
+    camel_advice, camel_profile, camel_review, camel_seed_result, camel_transaction, camel_wallet,
 )
 from features.budget.wallet import sync as wallet_sync
 
@@ -566,6 +566,25 @@ def advice_act(advice_id, action):
     from features.budget import advice
     item = service.act_on_advice(advice_id, action)
     return ok({"item": camel_advice(item, advice.progress(item) if item["status"] == "accepted" else None)})
+
+
+@budget_bp.route("/reviews/latest", methods=["GET"])
+def review_latest():
+    review = repo.latest_review()
+    return ok({"review": camel_review(review) if review else None})
+
+
+@budget_bp.route("/reviews/generate", methods=["POST"])
+def review_generate():
+    from features.budget import review as review_mod
+    review = review_mod.generate()
+    return ok({"review": camel_review(review) if review else None})
+
+
+@budget_bp.route("/reviews/<int:review_id>/apply", methods=["POST"])
+def review_apply(review_id):
+    from features.budget import review as review_mod
+    return ok({"review": camel_review(review_mod.apply(review_id))})
 
 
 @budget_bp.route("/profile", methods=["GET"])

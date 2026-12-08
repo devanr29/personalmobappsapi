@@ -143,3 +143,9 @@ def camel_advice(a: dict, progress) -> dict:
         "metric": a["metric"], "status": a["status"], "expiresOn": a["expires_on"],
         "decidedAt": a["decided_at"], "outcome": a["outcome"], "progress": progress,
     }
+
+
+def camel_review(r: dict) -> dict:
+    payload = {k: v for k, v in r["payload"].items() if k != "facts"}
+    return {"id": r["id"], "periodId": r["period_id"], "createdAt": r["created_at"], "appliedAt": r["applied_at"],
+            "summary": [line for line in r["summary"].split("\n") if line.strip()], **payload}
