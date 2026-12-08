@@ -51,7 +51,7 @@ export default function NotesScreen() {
         emptyIcon={Note}
       >
         {(notes) => (
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: theme.spacing[4], paddingBottom: theme.spacing[10], gap: theme.spacing[3] }}>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: theme.spacing[5], paddingTop: theme.spacing[3], paddingBottom: theme.spacing[12] * 2, gap: theme.spacing[3] }}>
             {notes.map((note, i) => (
               <AnimatedListItem key={note.index} index={i}>
                 <SwipeableRow onDelete={() => handleDelete(note.index)}>

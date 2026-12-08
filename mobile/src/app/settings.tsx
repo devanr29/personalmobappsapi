@@ -42,13 +42,13 @@ export default function SettingsScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.bg }} edges={["top"]}>
       <ScreenHeader title="Settings" />
-      <ScrollView contentContainerStyle={{ padding: theme.spacing[4], gap: theme.spacing[4] }}>
-        <Card>
+      <ScrollView contentContainerStyle={{ padding: theme.spacing[5], paddingTop: theme.spacing[3], gap: theme.spacing[3] }}>
+        <Card variant="muted">
           <Stack gap={3}>
             <Text variant="label" tone="secondary">
               Theme
             </Text>
-            <HStack bg={theme.colors.surfaceMuted} radius="pill" p={1}>
+            <HStack bg={theme.colors.bg} radius="pill" p={1}>
               {MODE_OPTIONS.map((m) => {
                 const selected = themeConfig.mode === m;
                 return (
@@ -76,7 +76,7 @@ export default function SettingsScreen() {
           </Stack>
         </Card>
 
-        <Card>
+        <Card variant="muted">
           <Stack gap={2}>
             <Text variant="label" tone="secondary">
               Your name
@@ -94,7 +94,7 @@ export default function SettingsScreen() {
           </Stack>
         </Card>
 
-        <Card>
+        <Card variant="muted">
           <Stack gap={2}>
             <Text variant="label" tone="secondary">
               API Server
@@ -121,7 +121,7 @@ export default function SettingsScreen() {
         </Card>
 
         <PressableScale onPress={() => router.push("/budget")} accessibilityRole="button" accessibilityLabel="Budget">
-          <Card>
+          <Card variant="muted">
             <HStack align="center" gap={3}>
               <Wallet size={18} color={theme.colors.accent} />
               <Text variant="body" style={{ flex: 1 }}>

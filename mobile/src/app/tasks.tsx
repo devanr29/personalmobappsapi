@@ -49,7 +49,7 @@ export default function TasksScreen() {
         emptyIcon={CheckSquare}
       >
         {(tasks) => (
-          <ScrollView contentContainerStyle={{ padding: theme.spacing[4], paddingBottom: theme.spacing[10], gap: theme.spacing[3] }}>
+          <ScrollView contentContainerStyle={{ padding: theme.spacing[5], paddingTop: theme.spacing[3], paddingBottom: theme.spacing[10], gap: theme.spacing[3] }}>
             {tasks.map((task, i) => (
               <AnimatedListItem key={task.id} index={i}>
                 <SwipeableRow onDelete={() => handleDelete(task.id)}>

@@ -58,7 +58,7 @@ export default function SearchScreen() {
       ) : results.length === 0 ? (
         <EmptyState message="No matches found." IconComponent={MagnifyingGlass} />
       ) : (
-        <ScrollView contentContainerStyle={{ padding: theme.spacing[4], paddingTop: theme.spacing[2], gap: theme.spacing[3] }}>
+        <ScrollView contentContainerStyle={{ padding: theme.spacing[5], paddingTop: theme.spacing[2], gap: theme.spacing[3] }}>
           {results.map((result, index) => {
             const isIdea = result.sourceType === "idea";
             const tagColor = isIdea ? theme.status.tight : theme.colors.neutral[400];

@@ -76,7 +76,7 @@ export default function NewsScreen() {
       ) : articles.length === 0 ? (
         <EmptyState message="No articles found for that topic." IconComponent={Newspaper} />
       ) : (
-        <ScrollView contentContainerStyle={{ padding: theme.spacing[4], paddingTop: theme.spacing[2], gap: theme.spacing[3] }}>
+        <ScrollView contentContainerStyle={{ padding: theme.spacing[5], paddingTop: theme.spacing[2], gap: theme.spacing[3] }}>
           {articles.map((article, i) => (
             <AnimatedListItem key={article.url} index={i}>
               <PressableScale onPress={() => openArticle(article)}>
@@ -109,7 +109,7 @@ export default function NewsScreen() {
               <ActivityIndicator color={theme.colors.accent} />
             </Stack>
           ) : (
-            <ScrollView contentContainerStyle={{ padding: theme.spacing[4] }}>
+            <ScrollView contentContainerStyle={{ padding: theme.spacing[5] }}>
               <Text variant="body">{summary}</Text>
             </ScrollView>
           )}
