@@ -612,7 +612,7 @@ def profile_edit():
 # WALLET SYNC — one-directional pull from Wallet by BudgetBakers' REST API.
 # Nothing is ever sent out: there is no push route, and the HTTP client has
 # no write method (see features/budget/wallet/client.py).
-# Manual-trigger only, no scheduler job — see features/budget/wallet/ and
+# Manual routes here, plus scheduler.py's 3-hourly pull and the 23:59 check-in — see features/budget/wallet/ and
 # docs/BUDGETBAKERS_API.md. sync.py's dicts are already camelCase-keyed,
 # so routes return them straight through ok() without a serializer.
 # ================================================================

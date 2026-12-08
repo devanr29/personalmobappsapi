@@ -1,8 +1,9 @@
 """Pulls money data from Wallet by BudgetBakers into the local budget
 ledger. client.py is the HTTP transport, mapping.py is the pure field
 conversion; this module is the only place that combines them with repo.py
-reads/writes. features/budget/blueprint.py's /sync/wallet/* routes are the
-only callers - manual-trigger only, no scheduler job (see docs/BUDGETBAKERS_API.md).
+reads/writes. Callers: features/budget/blueprint.py's /sync/wallet/* routes,
+alerts.run_wallet_sync (scheduler.py's 3-hourly job and the 23:59 check-in).
+See docs/BUDGETBAKERS_API.md.
 
 ONE-DIRECTIONAL BY DESIGN. Wallet is where expenses are tracked, so this
 app never writes back. There is no push, and client.py deliberately has no

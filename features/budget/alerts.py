@@ -191,19 +191,25 @@ _CHECKIN_SYNC_ROUNDS = 6
 _CHECKIN_SYNC_SECONDS = 20
 
 
-def run_daily_checkin(now=None) -> list:
-    """23:59 WIB: pull today's Wallet records so the check-in counts them,
-    then run the alerts with the check-in included. A failed or
-    unconfigured sync still sends the check-in on the data already here."""
+def run_wallet_sync():
+    """Bounded Wallet pull (scheduler.py's 3-hourly job and the check-in).
+    Logs and swallows failures, so callers carry on with the data already here."""
     from features.budget.wallet import sync as wallet_sync
 
-    now = now or now_jkt()  # taken before the sync, so a slow pull can't roll the date over
     try:
         for _ in range(_CHECKIN_SYNC_ROUNDS):
             if not wallet_sync.pull_all(apply=True, max_seconds=_CHECKIN_SYNC_SECONDS)["records"].get("hasMore"):
                 break
     except Exception as e:
-        logger.warning(f"daily check-in: Wallet sync failed, checking in on current data: {e}")
+        logger.warning(f"Wallet sync failed, keeping current data: {e}")
+
+
+def run_daily_checkin(now=None) -> list:
+    """23:59 WIB: pull today's Wallet records so the check-in counts them,
+    then run the alerts with the check-in included. A failed or
+    unconfigured sync still sends the check-in on the data already here."""
+    now = now or now_jkt()  # taken before the sync, so a slow pull can't roll the date over
+    run_wallet_sync()
     fired = run_budget_alerts(now=now, checkin=True)
     from features.budget import advice
     advice.run_nightly(now)  # follow up on advice, then maybe add one; never fails the check-in

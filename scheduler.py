@@ -15,7 +15,7 @@ def register_jobs():
     from features.reminders import check_and_send_reminders
     from features.quotes import send_scheduled_quote
     from features.quran import send_scheduled_verse
-    from features.budget.alerts import run_budget_alerts, run_daily_checkin
+    from features.budget.alerts import run_budget_alerts, run_daily_checkin, run_wallet_sync
     from features.budget.ai.summary import run_weekly_digest
 
     # 5 min rather than 1: a reminder firing up to 4 minutes later than its
@@ -31,6 +31,10 @@ def register_jobs():
     # grace keeps a late fire from landing on the next date; the date
     # ref_key dedupes a double fire.
     scheduler.add_job(run_daily_checkin, "cron", hour=23, minute=59, misfire_grace_time=50, id="budget_daily_checkin")
+
+    # Wallet auto-sync every 3 hours WIB (00, 03, … 21); the 23:59 check-in
+    # still syncs on its own. Only one instance at a time (APScheduler default).
+    scheduler.add_job(run_wallet_sync, "cron", hour="*/3", minute=0, id="wallet_sync_3h")
 
     # Weekly AI digest, Sunday 19:00 WIB. A fixed cron is fine here (unlike
     # the alerts job above) — its only pref is an on/off switch, checked
