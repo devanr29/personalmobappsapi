@@ -242,6 +242,7 @@ export type CreateTransactionInput = {
   walletId?: number | null;
   note?: string | null;
   occurredAt?: string | null;
+  offBudget?: boolean;
 };
 
 export function createTransaction(input: CreateTransactionInput) {

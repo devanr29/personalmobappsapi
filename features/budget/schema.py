@@ -464,10 +464,22 @@ def _migration_13():
     ]
 
 
+def _migration_14():
+    """budget_transactions.off_budget: the user's own mark that an unfiled
+    expense was paid from money outside the budget on purpose. Read only
+    by the advisor; budget math ignores it, and a bill or category filing
+    takes precedence over it."""
+    def _add_off_budget(conn):
+        _add_column_if_missing(conn, "budget_transactions", "off_budget", "INTEGER NOT NULL DEFAULT 0")
+
+    return [_add_off_budget]
+
+
 # MIGRATIONS[i] upgrades schema version i -> i+1.
 MIGRATIONS = [
     _migration_0(), _migration_1(), _migration_2(), _migration_3(), _migration_4(), _migration_5(),
     _migration_6(), _migration_7(), _migration_8(), _migration_9(), _migration_10(), _migration_11(), _migration_12(), _migration_13(),
+    _migration_14(),
 ]
 BUDGET_SCHEMA_VERSION = len(MIGRATIONS)
 

@@ -39,6 +39,7 @@ export function TransactionSheet({ visible, onClose, onSaved, editingTransaction
   const [direction, setDirection] = useState<TransactionDirection>("expense");
   const [dateChoice, setDateChoice] = useState<DateChoice>("today");
   const [categoryId, setCategoryId] = useState<number | null>(null);
+  const [offBudget, setOffBudget] = useState(false);
   const [walletId, setWalletId] = useState<number | null>(null);
   const [note, setNote] = useState("");
   const [categories, setCategories] = useState<Category[]>([]);
@@ -68,6 +69,7 @@ export function TransactionSheet({ visible, onClose, onSaved, editingTransaction
       setDirection(editingTransaction.direction);
       setDateChoice("today");
       setCategoryId(editingTransaction.categoryId);
+      setOffBudget(editingTransaction.offBudget);
       setWalletId(editingTransaction.walletId);
       setNote(editingTransaction.note ?? "");
     } else {
@@ -75,6 +77,7 @@ export function TransactionSheet({ visible, onClose, onSaved, editingTransaction
       setDirection("expense");
       setDateChoice("today");
       setCategoryId(null);
+      setOffBudget(false);
       setWalletId(null);
       setNote("");
     }
@@ -102,6 +105,7 @@ export function TransactionSheet({ visible, onClose, onSaved, editingTransaction
         amount: parsedAmount,
         direction,
         categoryId,
+        offBudget: direction === "expense" && categoryId === null && offBudget,
         walletId,
         note: note.trim() || null,
         ...(occurredAt ? { occurredAt } : {}),
@@ -155,8 +159,27 @@ export function TransactionSheet({ visible, onClose, onSaved, editingTransaction
             </Text>
             <ChipRow>
               {categories.map((c) => (
-                <Chip key={c.id} label={c.name} selected={c.id === categoryId} onPress={() => setCategoryId(c.id)} />
+                <Chip
+                  key={c.id}
+                  label={c.name}
+                  selected={c.id === categoryId}
+                  onPress={() => {
+                    setCategoryId(c.id);
+                    setOffBudget(false);
+                  }}
+                />
               ))}
+              {direction === "expense" ? (
+                // Not a category: marks spending paid from outside the budget on purpose, so the advisor won't flag it.
+                <Chip
+                  label="Off-budget"
+                  selected={categoryId === null && offBudget}
+                  onPress={() => {
+                    setCategoryId(null);
+                    setOffBudget((v) => !(categoryId === null && v));
+                  }}
+                />
+              ) : null}
             </ChipRow>
           </Stack>
 

@@ -66,7 +66,15 @@ emergency fund, pay off debt above 15% a year, then invest. For investing, name 
 and percentages only (deposito, money market/RDPU, SBN retail, bond or index funds, gold),
 never specific stocks, funds or apps, and say it is general guidance, not licensed advice.
 This conversation may continue: earlier turns are context, and figures already given in it
-may be quoted again."""
+may be quoted again.
+
+How spending is organised: every expense has a walletCategory (from the Wallet app, e.g. "Long distance")
+and may be filed to a budget line. budgetType says which: "fixed" (a bill), "variable" (a variable budget
+category with a limit), "off-budget" (the user marked it as paid from money outside the budget on purpose) or
+"unfiled" (neither, and the user hasn't said why). A walletCategory and a budget line are different things
+even when the names match; when asked about one, say which you used. get_filing_habits shows how this user
+files each walletCategory. Never treat off-budget spending as a problem or a missed filing. Unfiled spending
+may be deliberate or forgotten: never assume which. When it might be a miss, ask, and name the transaction."""
 
 # Appended to the question itself: a system-prompt rule alone loses to an
 # Indonesian question.
@@ -227,10 +235,26 @@ def _scan_transactions(ctx, period=None, date_from=None, date_to=None, direction
     return rows, label, total > len(rows)
 
 
+def _budget_type(t):
+    """'fixed' (bill), the category's kind, 'off-budget' (the user marked it),
+    'unfiled', or None for non-expenses."""
+    if t["direction"] != "expense":
+        return None
+    if t.get("bill_name"):
+        return "fixed"
+    if t.get("category_kind"):
+        return t["category_kind"]
+    return "off-budget" if t.get("off_budget") else "unfiled"
+
+
+def _budget_line(t):
+    return t.get("bill_name") or (t["category_name"] if t["category_id"] is not None else None)
+
+
 def _txn_out(t):
     return {"date": t["occurred_at"], "amount": t["amount"], "direction": t["direction"],
-            "category": t["category_name"] or "Uncategorized", "wallet": t["wallet_name"],
-            "note": t["note"]}
+            "walletCategory": t.get("wallet_category_name"), "budgetLine": _budget_line(t),
+            "budgetType": _budget_type(t), "wallet": t["wallet_name"], "note": t["note"]}
 
 
 def tool_get_budget_overview(ctx):
@@ -271,15 +295,20 @@ def tool_get_budget_overview(ctx):
 
 
 def tool_list_transactions(ctx, period=None, date_from=None, date_to=None, direction="expense",
-                           category=None, search=None, sort="date", limit=20):
+                           category=None, search=None, budget_type=None, sort="date", limit=20):
     rows, label, truncated = _scan_transactions(ctx, period, date_from, date_to, direction)
     if category:
         wanted = category.lower()
-        rows = [t for t in rows if wanted in (t["category_name"] or "Uncategorized").lower()]
+        rows = [t for t in rows
+                if any(wanted in n.lower()
+                       for n in [n for n in (_budget_line(t), t.get("wallet_category_name")) if n] or ["Uncategorized"])]
+    if budget_type:
+        rows = [t for t in rows if _budget_type(t) == budget_type]
     if search:
         wanted = search.lower()
         rows = [t for t in rows
-                if any(wanted in (t[k] or "").lower() for k in ("note", "category_name", "wallet_name"))]
+                if any(wanted in (t.get(k) or "").lower()
+                       for k in ("note", "category_name", "wallet_category_name", "bill_name", "wallet_name"))]
     if sort == "amount":
         rows = sorted(rows, key=lambda t: -t["amount"])
     limit = max(1, min(int(limit or 20), _MAX_ROWS))
@@ -293,20 +322,50 @@ def tool_list_transactions(ctx, period=None, date_from=None, date_to=None, direc
 
 def tool_get_category_spend(ctx, period=None, date_from=None, date_to=None):
     rows, label, truncated = _scan_transactions(ctx, period, date_from, date_to, "expense")
-    totals = {}
+    totals, by_type = {}, {}
     for t in rows:
-        name = t["category_name"] or "Uncategorized"
-        spend, count = totals.get(name, (0, 0))
-        totals[name] = (spend + t["amount"], count + 1)
-    limits = {c["name"]: c["monthly_limit"] for c in repo.get_categories() if c["monthly_limit"]}
+        # Off-budget rows group by Wallet category; filed rows by budget line.
+        kind = _budget_type(t)
+        key = (_budget_line(t) or t["category_name"] or "Uncategorized", kind)
+        spend, count = totals.get(key, (0, 0))
+        totals[key] = (spend + t["amount"], count + 1)
+        by_type[kind] = by_type.get(kind, 0) + t["amount"]
+    limits = {(c["name"], c["kind"]): c["monthly_limit"] for c in repo.get_categories() if c["monthly_limit"]}
+    limits.update({(b["name"], "fixed"): b["amount"] for b in repo.get_bills()})
     ranked = sorted(totals.items(), key=lambda kv: -kv[1][0])
     return {
         "period": label, "dateFrom": date_from, "dateTo": date_to, "scanTruncated": truncated,
         "totalSpend": sum(s for s, _ in totals.values()),
+        "totalsByBudgetType": by_type,
         "categories": [
-            {"name": name, "spend": spend, "count": count, "budgetLimit": limits.get(name)}
-            for name, (spend, count) in ranked[:_MAX_ROWS]
+            {"name": name, "budgetType": kind, "spend": spend, "count": count,
+             "budgetLimit": limits.get((name, kind))}
+            for (name, kind), (spend, count) in ranked[:_MAX_ROWS]
         ],
+        "note": "Off-budget and unfiled rows are named by Wallet category, filed rows by budget line; budgetLimit "
+                "is the variable limit or the bill amount.",
+    }
+
+
+def tool_get_filing_habits(ctx, date_from=None, date_to=None):
+    since, rows = repo.filing_counts(date_from or None, _day_end(date_to) or None)
+    groups = {}
+    for r in rows:
+        g = groups.setdefault(r["wallet_category"] or "(no Wallet category)",
+                              {"count": 0, "amount": 0, "filedTo": []})
+        g["count"] += r["count"]
+        g["amount"] += r["amount"]
+        g["filedTo"].append({"budgetLine": r["budget_line"], "budgetType": r["budget_type"],
+                             "count": r["count"], "amount": r["amount"]})
+    ranked = sorted(groups.items(), key=lambda kv: -kv[1]["amount"])
+    for _, g in ranked:
+        g["filedTo"].sort(key=lambda f: -f["count"])
+    return {
+        "since": since, "dateTo": date_to,
+        "walletCategories": [{"walletCategory": name, **g} for name, g in ranked[:_MAX_ROWS]],
+        "note": "Counts of how expenses in each Wallet category were filed. These are facts, not rules: "
+                "'off-budget' was marked deliberate by the user, 'unfiled' could be either. Use "
+                "list_transactions with category and budgetType to see the individual rows.",
     }
 
 
@@ -411,17 +470,26 @@ TOOLS = {
             "period": _PERIOD_ARG, "dateFrom": _DATE_FROM, "dateTo": _DATE_TO,
             "direction": {"type": "string", "enum": ["expense", "income", "transfer", "any"],
                           "description": "Default 'expense'."},
-            "category": {"type": "string", "description": "Case-insensitive substring of the category name."},
-            "search": {"type": "string", "description": "Case-insensitive text in note, category or wallet."},
+            "category": {"type": "string", "description": "Case-insensitive substring of the budget line or the Wallet category."},
+            "search": {"type": "string", "description": "Case-insensitive text in note, budget line, Wallet category or wallet."},
+            "budgetType": {"type": "string", "enum": ["fixed", "variable", "off-budget", "unfiled"],
+                           "description": "Only expenses filed to a bill, a variable budget, marked off-budget "
+                                          "by the user, or none of these."},
             "sort": {"type": "string", "enum": ["date", "amount"], "description": "Newest first, or largest first."},
             "limit": {"type": "integer", "description": "Rows to return, 1-50 (default 20)."},
         },
     ),
     "get_category_spend": (
         tool_get_category_spend,
-        "Expense totals per category for a period or date range, largest first, with each "
-        "category's budget limit when it has one.",
+        "Expense totals for a period or date range, largest first: per budget line (fixed bills, variable "
+        "budgets, with limits) and, for off-budget spending, per Wallet category. Also totals per budget type.",
         {"period": _PERIOD_ARG, "dateFrom": _DATE_FROM, "dateTo": _DATE_TO},
+    ),
+    "get_filing_habits": (
+        tool_get_filing_habits,
+        "How this user files each Wallet category: per Wallet category, how many expenses and how much went to "
+        "each bill, variable budget or off-budget. Defaults to everything since budgeting started.",
+        {"dateFrom": _DATE_FROM, "dateTo": _DATE_TO},
     ),
     "get_period_history": (
         tool_get_period_history,

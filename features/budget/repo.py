@@ -962,7 +962,7 @@ def create_goal_contribution(goal_id, transaction_id, amount, occurred_at):
 # ================================================================
 _TXN_COLS = (
     "id, occurred_at, amount, direction, category_id, wallet_id, transfer_wallet_id, "
-    "period_id, bill_id, goal_id, note, source, raw_input, created_at, deleted_at, updated_at"
+    "period_id, bill_id, goal_id, note, source, raw_input, created_at, deleted_at, updated_at, off_budget"
 )
 _TXN_COLS_LIST = [c.strip() for c in _TXN_COLS.split(",")]
 
@@ -983,11 +983,13 @@ _TXN_COLS_LIST = [c.strip() for c in _TXN_COLS.split(",")]
 # callers must key these rows by (category_id, name), not category_id.
 _TXN_LIST_SQL = (
     "SELECT " + ", ".join("t." + c for c in _TXN_COLS_LIST) + ", "
-    "COALESCE(c.name, wcn.name) AS category_name, w.name AS wallet_name "
+    "COALESCE(c.name, wcn.name) AS category_name, w.name AS wallet_name, "
+    "wcn.name AS wallet_category_name, c.kind AS category_kind, bb.name AS bill_name "
     "FROM budget_transactions t "
     "LEFT JOIN budget_categories c ON c.id = t.category_id "
     "LEFT JOIN budget_wallets    w ON w.id = t.wallet_id "
     "LEFT JOIN budget_wallet_category_names wcn ON wcn.remote_id = t.wallet_category_remote_id "
+    "LEFT JOIN budget_bills bb ON bb.id = t.bill_id "
 )
 
 
@@ -997,21 +999,25 @@ def _txn_row(row):
         "category_id": row[4], "wallet_id": row[5], "transfer_wallet_id": row[6],
         "period_id": row[7], "bill_id": row[8], "goal_id": row[9], "note": row[10],
         "source": row[11], "raw_input": row[12], "created_at": row[13], "deleted_at": row[14],
-        "updated_at": row[15],
+        "updated_at": row[15], "off_budget": bool(row[16]),
     }
 
 
 def _txn_list_row(row):
     txn = _txn_row(row)
-    txn["category_name"] = row[16]
-    txn["wallet_name"] = row[17]
+    txn["category_name"] = row[17]
+    txn["wallet_name"] = row[18]
+    # Unmixed labels for the advisor: category_name above blends the two.
+    txn["wallet_category_name"] = row[19]
+    txn["category_kind"] = row[20]
+    txn["bill_name"] = row[21]
     return txn
 
 
 def create_transaction(
     amount, direction, category_id=None, wallet_id=None, transfer_wallet_id=None,
     period_id=None, bill_id=None, goal_id=None, note=None, source="manual",
-    raw_input=None, occurred_at=None, wallet_category_remote_id=None, conn=None,
+    raw_input=None, occurred_at=None, wallet_category_remote_id=None, off_budget=False, conn=None,
 ):
     """Pass `conn` to batch: the INSERT runs on the caller's connection with
     NO commit and NO re-fetch, and the return is the bare new id (int)
@@ -1032,11 +1038,11 @@ def create_transaction(
         "INSERT INTO budget_transactions "
         "(occurred_at, amount, direction, category_id, wallet_id, transfer_wallet_id, "
         " period_id, bill_id, goal_id, note, source, raw_input, created_at, updated_at, "
-        " wallet_category_remote_id) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        " wallet_category_remote_id, off_budget) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (occurred_at, amount, direction, category_id, wallet_id, transfer_wallet_id,
          period_id, bill_id, goal_id, note, source, raw_input, now, now,
-         wallet_category_remote_id),
+         wallet_category_remote_id, int(bool(off_budget))),
     )
     txn_id = cur.lastrowid
     if not owns_conn:
@@ -1122,12 +1128,52 @@ def get_transactions(period_id=None, category_id=None, wallet_id=None, direction
     return [_txn_list_row(r) for r in rows], total
 
 
+
+def filing_counts(date_from=None, date_to=None):
+    """Live expenses grouped by (Wallet category, budget line, budget type):
+    how this user actually files spending. budget_type is 'fixed' (a
+    bill), the category's kind, 'off-budget' (marked so by the user) or
+    'unfiled'. date_from defaults to the
+    first filed expense, so pre-budgeting history doesn't read as unfiled."""
+    conn = db_conn()
+    if date_from is None:
+        date_from = conn.execute(
+            "SELECT MIN(occurred_at) FROM budget_transactions WHERE deleted_at IS NULL "
+            "AND direction = 'expense' AND (category_id IS NOT NULL OR bill_id IS NOT NULL)"
+        ).fetchone()[0]
+    clauses = ["t.deleted_at IS NULL", "t.direction = 'expense'"]
+    params = []
+    if date_from is not None:
+        clauses.append("t.occurred_at >= ?")
+        params.append(date_from)
+    if date_to is not None:
+        clauses.append("t.occurred_at <= ?")
+        params.append(date_to)
+    rows = conn.execute(
+        "SELECT wcn.name, COALESCE(bb.name, c.name), "
+        "CASE WHEN bb.id IS NOT NULL THEN 'fixed' WHEN c.id IS NOT NULL THEN c.kind "
+        "WHEN t.off_budget = 1 THEN 'off-budget' ELSE 'unfiled' END, "
+        "COUNT(*), SUM(t.amount) "
+        "FROM budget_transactions t "
+        "LEFT JOIN budget_categories c ON c.id = t.category_id "
+        "LEFT JOIN budget_bills bb ON bb.id = t.bill_id "
+        "LEFT JOIN budget_wallet_category_names wcn ON wcn.remote_id = t.wallet_category_remote_id "
+        "WHERE " + " AND ".join(clauses) + " GROUP BY 1, 2, 3",
+        params,
+    ).fetchall()
+    conn.close()
+    return date_from, [
+        {"wallet_category": r[0], "budget_line": r[1], "budget_type": r[2],
+         "count": r[3], "amount": _int0(r[4])}
+        for r in rows
+    ]
+
 _TXN_UPDATABLE = {
     "occurred_at", "amount", "direction", "category_id", "wallet_id",
     "transfer_wallet_id", "period_id", "bill_id", "goal_id", "note",
     # Display-only (see _TXN_LIST_SQL) — safe to overwrite on every sync
     # unlike category_id, which local hand-filing must never be clobbered.
-    "wallet_category_remote_id",
+    "wallet_category_remote_id", "off_budget",
 }
 
 

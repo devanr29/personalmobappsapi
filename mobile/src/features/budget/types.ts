@@ -38,6 +38,8 @@ export interface Transaction {
   source: string;
   billId: number | null;
   goalId: number | null;
+  /** User's mark: paid from money outside the budget on purpose. Advisor-only; ignored by budget math. */
+  offBudget: boolean;
 }
 
 export interface TransactionsPage {

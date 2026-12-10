@@ -55,6 +55,7 @@ def camel_transaction(t: dict) -> dict:
         "source": t["source"],
         "billId": t["bill_id"],
         "goalId": t["goal_id"],
+        "offBudget": t.get("off_budget", False),
     }
 
 

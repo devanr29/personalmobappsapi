@@ -115,6 +115,7 @@ def test_tools_are_read_only_and_serializable(env):
         "get_budget_overview": {}, "get_bills": {}, "get_goals": {}, "get_wallets": {},
         "list_transactions": {"category": "food", "sort": "amount", "limit": 5},
         "get_category_spend": {"period": "current"},
+        "get_filing_habits": {},
         "get_period_history": {"periods": 3, "groupBy": "month"},
         "calculate": {"expression": "1 + 1"},
         "get_financial_profile": {}, "get_forecast": {}, "get_advice": {}, "get_period_review": {},
@@ -138,7 +139,46 @@ def test_list_transactions_filters_and_totals(env):
     assert result["matched"] == 1 and result["transactions"][0]["note"] == "Shopee snack"
     result = agent.run_tool("get_category_spend", {}, ctx)
     assert result["totalSpend"] == 290_000
-    assert result["categories"][0] == {"name": "Food", "spend": 250_000, "count": 1, "budgetLimit": 1_000_000}
+    assert result["categories"][0] == {"name": "Food", "budgetType": "variable", "spend": 250_000,
+                                       "count": 1, "budgetLimit": 1_000_000}
+
+
+def test_budget_links_are_labelled(env):
+    """Wallet category, budget line and fixed/variable/off-budget stay
+    separate, so filing an expense doesn't hide its Wallet category."""
+    repo, service, agent = env["repo"], env["service"], env["agent"]
+    wallet = repo.create_wallet("Cash", opening_balance=3_000_000, is_default=True)
+    travel = repo.create_category("Trip Home", "variable", monthly_limit=600_000)
+    rent = repo.create_bill("House rent", 900_000, due_day=26)
+    repo.upsert_wallet_category_name("wc-ld", "Long distance")
+    repo.upsert_wallet_category_name("wc-rent", "Rent")
+    pid = service.build_period_view()["period_id"]
+    add = lambda amount, **kw: repo.create_transaction(amount, "expense", wallet_id=wallet["id"],
+                                                       period_id=pid, **kw)
+    add(140_000, category_id=travel["id"], wallet_category_remote_id="wc-ld")
+    add(130_000, wallet_category_remote_id="wc-ld")
+    add(50_000, wallet_category_remote_id="wc-ld", off_budget=True)
+    add(900_000, bill_id=rent["id"], wallet_category_remote_id="wc-rent")
+    ctx = agent._Context()
+
+    txns = agent.run_tool("list_transactions", {"search": "long distance"}, ctx)["transactions"]
+    assert {(t["walletCategory"], t["budgetLine"], t["budgetType"]) for t in txns} == \
+        {("Long distance", "Trip Home", "variable"), ("Long distance", None, "unfiled"),
+         ("Long distance", None, "off-budget")}
+    unfiled = agent.run_tool("list_transactions", {"category": "long", "budgetType": "unfiled"}, ctx)
+    assert unfiled["matched"] == 1 and unfiled["totalAmount"] == 130_000
+
+    spend = agent.run_tool("get_category_spend", {}, ctx)
+    assert spend["totalsByBudgetType"] == {"fixed": 900_000, "variable": 140_000, "unfiled": 130_000,
+                                           "off-budget": 50_000}
+    assert {"name": "House rent", "budgetType": "fixed", "spend": 900_000, "count": 1,
+            "budgetLimit": 900_000} in spend["categories"]
+
+    habits = agent.run_tool("get_filing_habits", {}, ctx)
+    ld = next(w for w in habits["walletCategories"] if w["walletCategory"] == "Long distance")
+    assert ld["count"] == 3 and ld["amount"] == 320_000
+    assert {(f["budgetLine"], f["budgetType"], f["count"]) for f in ld["filedTo"]} == \
+        {("Trip Home", "variable", 1), (None, "unfiled", 1), (None, "off-budget", 1)}
 
 
 def test_tool_errors_go_back_to_the_model(env):

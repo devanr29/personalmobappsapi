@@ -232,7 +232,7 @@ def _validate_refs(category_id=None, wallet_id=None, transfer_wallet_id=None):
 
 def create_transaction(
     amount, direction, category_id=None, wallet_id=None, transfer_wallet_id=None,
-    note=None, source="manual", raw_input=None, occurred_at=None, goal_id=None,
+    note=None, source="manual", raw_input=None, occurred_at=None, goal_id=None, off_budget=False,
 ):
     if direction not in _VALID_DIRECTIONS:
         raise BudgetValidationError(f"direction must be one of {sorted(_VALID_DIRECTIONS)}.")
@@ -241,6 +241,8 @@ def create_transaction(
     if direction not in _SIGNED_DIRECTIONS and amount < 0:
         raise BudgetValidationError(f"amount must be positive for direction={direction}.")
     _validate_refs(category_id, wallet_id, transfer_wallet_id)
+    if not isinstance(off_budget, bool):
+        raise BudgetValidationError("offBudget must be true or false.")
 
     period = ensure_current_period(get_payroll_day())
     txn = repo.create_transaction(
@@ -248,6 +250,7 @@ def create_transaction(
         wallet_id=wallet_id, transfer_wallet_id=transfer_wallet_id,
         period_id=period["id"], goal_id=goal_id, note=note, source=source,
         raw_input=raw_input, occurred_at=_normalize_occurred_at(occurred_at),
+        off_budget=off_budget and category_id is None,
     )
     return txn, get_summary()
 
@@ -260,6 +263,12 @@ def update_transaction(txn_id, **fields):
     )
     if "occurred_at" in fields:
         fields["occurred_at"] = _normalize_occurred_at(fields["occurred_at"])
+    if "off_budget" in fields:
+        if not isinstance(fields["off_budget"], bool):
+            raise BudgetValidationError("offBudget must be true or false.")
+        fields["off_budget"] = int(fields["off_budget"])
+    if fields.get("category_id") is not None:
+        fields["off_budget"] = 0  # filing it to a budget undoes "off-budget on purpose"
     txn = repo.update_transaction(txn_id, **fields)
     return txn, get_summary()
 

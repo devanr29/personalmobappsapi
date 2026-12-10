@@ -155,3 +155,20 @@ def test_list_transactions_paginates_via_meta(client, auth_headers, wallet_and_c
 
     for txn_id in created_ids:
         repo.soft_delete_transaction(txn_id)
+
+
+def test_off_budget_mark_is_cleared_by_filing(client, auth_headers, wallet_and_category):
+    wallet, category = wallet_and_category
+    resp = client.post("/api/budget/transactions", headers=auth_headers,
+                       json={"amount": 30_000, "direction": "expense", "walletId": wallet["id"], "offBudget": True})
+    assert resp.status_code == 201
+    txn = resp.get_json()["data"]["transaction"]
+    assert txn["offBudget"] is True
+
+    bad = client.patch(f"/api/budget/transactions/{txn['id']}", headers=auth_headers, json={"offBudget": "yes"})
+    assert bad.status_code == 400
+
+    filed = client.patch(f"/api/budget/transactions/{txn['id']}", headers=auth_headers,
+                         json={"categoryId": category["id"], "offBudget": True})
+    assert filed.get_json()["data"]["transaction"]["offBudget"] is False
+    repo.soft_delete_transaction(txn["id"])

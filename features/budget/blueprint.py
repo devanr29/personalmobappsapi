@@ -416,6 +416,7 @@ def transactions_create():
         occurred_at=body.get("occurredAt"),
         note=body.get("note"),
         goal_id=body.get("goalId"),
+        off_budget=body.get("offBudget", False),
     )
     return ok({"transaction": camel_transaction(txn), "summary": summary}, status=201)
 
@@ -438,6 +439,8 @@ def transactions_edit(txn_id):
         fields["occurred_at"] = body["occurredAt"]
     if "note" in body:
         fields["note"] = body["note"]
+    if "offBudget" in body:
+        fields["off_budget"] = body["offBudget"]
 
     txn, summary = service.update_transaction(txn_id, **fields)
     return ok({"transaction": camel_transaction(txn), "summary": summary})
