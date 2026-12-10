@@ -475,11 +475,22 @@ def _migration_14():
     return [_add_off_budget]
 
 
+def _migration_15():
+    """budget_wallets.purpose: the user's own label for what a wallet is
+    for ('spending'|'saving'|'investment'; NULL = not said). Wallet sync
+    never writes it, and budget math ignores it; only the advisor reads it."""
+    def _add_wallet_purpose(conn):
+        _add_column_if_missing(conn, "budget_wallets", "purpose", "TEXT")
+
+    return [_add_wallet_purpose]
+
+
 # MIGRATIONS[i] upgrades schema version i -> i+1.
 MIGRATIONS = [
     _migration_0(), _migration_1(), _migration_2(), _migration_3(), _migration_4(), _migration_5(),
     _migration_6(), _migration_7(), _migration_8(), _migration_9(), _migration_10(), _migration_11(), _migration_12(), _migration_13(),
     _migration_14(),
+    _migration_15(),
 ]
 BUDGET_SCHEMA_VERSION = len(MIGRATIONS)
 

@@ -174,6 +174,7 @@ def wallets_edit(wallet_id):
     for camel, snake in (
         ("name", "name"), ("kind", "kind"), ("openingBalance", "opening_balance"),
         ("spendable", "spendable"), ("isDefault", "is_default"), ("archived", "archived"),
+        ("purpose", "purpose"),
     ):
         if camel in body:
             fields[snake] = body[camel]

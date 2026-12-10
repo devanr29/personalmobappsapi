@@ -74,7 +74,11 @@ category with a limit), "off-budget" (the user marked it as paid from money outs
 "unfiled" (neither, and the user hasn't said why). A walletCategory and a budget line are different things
 even when the names match; when asked about one, say which you used. get_filing_habits shows how this user
 files each walletCategory. Never treat off-budget spending as a problem or a missed filing. Unfiled spending
-may be deliberate or forgotten: never assume which. When it might be a miss, ask, and name the transaction."""
+may be deliberate or forgotten: never assume which. When it might be a miss, ask, and name the transaction.
+
+Each wallet has a purpose the user set: "spending", "saving", "investment" or "not set". A saving or
+investment wallet's balance is money put aside, not money to spend, and moving money into one is saving,
+not spending. For "not set", don't guess from the wallet's name; ask if it matters to the answer."""
 
 # Appended to the question itself: a system-prompt rule alone loses to an
 # Indonesian question.
@@ -400,11 +404,15 @@ def tool_get_goals(ctx):
 
 
 def tool_get_wallets(ctx):
-    return {"wallets": [
+    wallets = [
         {"name": w["name"], "kind": w["kind"], "balance": w["balance"],
-         "spendable": w["spendable"]}
+         "spendable": w["spendable"], "purpose": w.get("purpose") or "not set"}
         for w in ctx.view["wallets"] if not w.get("archived")
-    ]}
+    ]
+    totals = {}
+    for w in wallets:
+        totals[w["purpose"]] = totals.get(w["purpose"], 0) + w["balance"]
+    return {"wallets": wallets, "balanceByPurpose": totals}
 
 
 def tool_get_financial_profile(ctx):
@@ -499,7 +507,8 @@ TOOLS = {
     ),
     "get_bills": (tool_get_bills, "All active fixed bills and whether each is paid this period.", {}),
     "get_goals": (tool_get_goals, "Savings goals with target and amount saved.", {}),
-    "get_wallets": (tool_get_wallets, "Wallet/account balances and whether each counts as spendable.", {}),
+    "get_wallets": (tool_get_wallets, "Wallet/account balances, whether each counts as spendable, the purpose the user set "
+                    "(spending, saving, investment) and balance totals per purpose.", {}),
     "get_financial_profile": (
         tool_get_financial_profile,
         "The user's own financial profile: monthly income, emergency fund target and wallet, risk tolerance, "

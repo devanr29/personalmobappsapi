@@ -25,7 +25,7 @@ def _int0(value) -> int:
 # ================================================================
 # WALLETS
 # ================================================================
-_WALLET_COLS = "id, name, kind, opening_balance, spendable, is_default, archived, sort_order, created_at, wallet_balance"
+_WALLET_COLS = "id, name, kind, opening_balance, spendable, is_default, archived, sort_order, created_at, wallet_balance, purpose"
 
 
 def _wallet_row(row):
@@ -33,6 +33,7 @@ def _wallet_row(row):
         "id": row[0], "name": row[1], "kind": row[2], "opening_balance": row[3],
         "spendable": bool(row[4]), "is_default": bool(row[5]), "archived": bool(row[6]),
         "sort_order": row[7], "created_at": row[8], "wallet_balance": row[9],
+        "purpose": row[10],
     }
 
 
@@ -77,7 +78,7 @@ def get_default_wallet():
     return _wallet_row(row) if row else None
 
 
-_WALLET_UPDATABLE = {"name", "kind", "opening_balance", "spendable", "is_default", "archived", "sort_order", "wallet_balance"}
+_WALLET_UPDATABLE = {"name", "kind", "opening_balance", "spendable", "is_default", "archived", "sort_order", "wallet_balance", "purpose"}
 _WALLET_BOOL_FIELDS = {"spendable", "is_default", "archived"}
 
 

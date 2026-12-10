@@ -83,6 +83,10 @@ export function listWallets(includeArchived = false) {
   return apiClient.get<{ items: Wallet[] }>(`/api/budget/wallets${qs}`).then((r) => r.items);
 }
 
+export function updateWallet(id: number, input: Partial<Pick<Wallet, "purpose">>) {
+  return apiClient.patch<{ wallet: Wallet }>(`/api/budget/wallets/${id}`, input).then((r) => r.wallet);
+}
+
 export function listCategories(kind?: "fixed" | "variable", includeArchived = false) {
   const params = new URLSearchParams();
   if (kind) params.set("kind", kind);

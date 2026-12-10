@@ -8,7 +8,7 @@ def camel_wallet(w: dict) -> dict:
     return {
         "id": w["id"], "name": w["name"], "kind": w["kind"],
         "openingBalance": w["opening_balance"], "spendable": w["spendable"],
-        "isDefault": w["is_default"], "archived": w["archived"],
+        "isDefault": w["is_default"], "archived": w["archived"], "purpose": w["purpose"],
     }
 
 

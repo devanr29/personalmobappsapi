@@ -38,6 +38,12 @@ def test_create_update_wallet(budget_env):
     assert updated["name"] == "Cash Wallet"
     assert updated["spendable"] is False
 
+    assert service.update_wallet(wallet["id"], purpose="saving")["purpose"] == "saving"
+    assert service.update_wallet(wallet["id"], name="Cash")["purpose"] == "saving"  # untouched by other edits
+    assert service.update_wallet(wallet["id"], purpose=None)["purpose"] is None
+    with pytest.raises(service.BudgetValidationError):
+        service.update_wallet(wallet["id"], purpose="emergency")
+
 
 def test_transfer_conserves_total_across_wallets(budget_env):
     service, repo = budget_env

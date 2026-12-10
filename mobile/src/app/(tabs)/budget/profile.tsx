@@ -10,11 +10,11 @@ import { Card } from "@/components/Card";
 import { ErrorState } from "@/components/ErrorState";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Skeleton } from "@/components/Skeleton";
-import { getProfile, listWallets, updateProfile } from "@/features/budget/api";
+import { getProfile, listWallets, updateProfile, updateWallet } from "@/features/budget/api";
 import { AmountField } from "@/features/budget/components/AmountField";
 import { Chip, ChipRow } from "@/features/budget/components/Chip";
 import { FieldInput } from "@/features/budget/components/FieldInput";
-import type { FinancialProfile, InvestmentType, RiskTolerance, Wallet } from "@/features/budget/types";
+import type { FinancialProfile, InvestmentType, RiskTolerance, Wallet, WalletPurpose } from "@/features/budget/types";
 import { parseIdr } from "@/features/budget/utils/parseIdr";
 import { useResource } from "@/hooks/useResource";
 import { PressableScale } from "@/theme/motion";
@@ -32,6 +32,10 @@ const INVESTMENT_LABELS: Record<InvestmentType, string> = {
   deposito: "Deposito", rdpu: "Money market (RDPU)", sbn: "SBN retail", bond_fund: "Bond fund",
   index_fund: "Index fund", stocks: "Stocks", gold: "Gold", crypto: "Crypto", other: "Other",
 };
+
+const PURPOSES: { value: WalletPurpose; label: string }[] = [
+  { value: "spending", label: "Spending" }, { value: "saving", label: "Saving" }, { value: "investment", label: "Investment" },
+];
 
 const amountText = (n: number | null) => (n == null ? "" : String(n));
 
@@ -78,6 +82,9 @@ function ProfileForm({ profile, wallets }: { profile: FinancialProfile; wallets:
   const [investments, setInvestments] = useState<InvestmentDraft[]>(
     profile.investments.map((i) => ({ type: i.type, amount: String(i.amount) })),
   );
+  const [purposes, setPurposes] = useState<Record<number, WalletPurpose | null>>(
+    Object.fromEntries(wallets.map((w) => [w.id, w.purpose])),
+  );
   const [notes, setNotes] = useState(profile.notes ?? "");
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -119,6 +126,9 @@ function ProfileForm({ profile, wallets }: { profile: FinancialProfile; wallets:
     }
     setSaving(true);
     try {
+      await Promise.all(
+        wallets.filter((w) => purposes[w.id] !== w.purpose).map((w) => updateWallet(w.id, { purpose: purposes[w.id] })),
+      );
       await updateProfile(body);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       router.back();
@@ -153,6 +163,24 @@ function ProfileForm({ profile, wallets }: { profile: FinancialProfile; wallets:
               <Chip key={w.id} label={w.name} selected={fundWalletId === w.id} onPress={() => setFundWalletId(w.id)} />
             ))}
           </ChipRow>
+        </Section>
+
+        <Section title="Wallet purposes" hint="What each wallet is for. Saving and investment balances count as money put aside.">
+          {wallets.map((w) => (
+            <Stack key={w.id} gap={1.5}>
+              <Text variant="label">{w.name}</Text>
+              <HStack gap={2}>
+                {PURPOSES.map((p) => (
+                  <Chip
+                    key={p.value}
+                    label={p.label}
+                    selected={purposes[w.id] === p.value}
+                    onPress={() => setPurposes((prev) => ({ ...prev, [w.id]: prev[w.id] === p.value ? null : p.value }))}
+                  />
+                ))}
+              </HStack>
+            </Stack>
+          ))}
         </Section>
 
         <Section title="Risk tolerance" hint={RISKS.find((r) => r.value === risk)?.hint ?? "How much ups and downs you can live with."}>

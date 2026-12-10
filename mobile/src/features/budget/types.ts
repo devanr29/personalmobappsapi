@@ -14,7 +14,10 @@ export interface Wallet {
   isDefault: boolean;
   archived: boolean;
   balance: number;
+  purpose: WalletPurpose | null;
 }
+
+export type WalletPurpose = "spending" | "saving" | "investment";
 
 export interface Category {
   id: number;

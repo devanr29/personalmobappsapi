@@ -633,6 +633,9 @@ def unpay_variable_category(category_id):
 # ================================================================
 # WALLETS — CRUD, transfer between wallets, reconcile to an actual balance
 # ================================================================
+WALLET_PURPOSES = (None, "spending", "saving", "investment")
+
+
 def create_wallet(name, kind="cash", opening_balance=0, spendable=True, is_default=False):
     if not name or not name.strip():
         raise BudgetValidationError("name is required.")
@@ -644,6 +647,8 @@ def create_wallet(name, kind="cash", opening_balance=0, spendable=True, is_defau
 def update_wallet(wallet_id, **fields):
     if repo.get_wallet(wallet_id) is None:
         raise BudgetNotFound(f"No wallet with id {wallet_id}.")
+    if fields.get("purpose") not in WALLET_PURPOSES:
+        raise BudgetValidationError("purpose must be spending, saving, investment or null.")
     return repo.update_wallet(wallet_id, **fields)
 
 

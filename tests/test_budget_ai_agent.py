@@ -181,6 +181,18 @@ def test_budget_links_are_labelled(env):
         {("Trip Home", "variable", 1), (None, "unfiled", 1), (None, "off-budget", 1)}
 
 
+def test_wallet_purpose_is_reported(env):
+    repo, service, agent = env["repo"], env["service"], env["agent"]
+    repo.create_wallet("Cash", opening_balance=100_000, is_default=True)
+    gold = repo.create_wallet("Gold", opening_balance=2_000_000)
+    repo.create_wallet("Rainy day", opening_balance=500_000)
+    service.update_wallet(gold["id"], purpose="investment")
+    out = agent.run_tool("get_wallets", {}, agent._Context())
+    assert {w["name"]: w["purpose"] for w in out["wallets"]} == \
+        {"Cash": "not set", "Gold": "investment", "Rainy day": "not set"}
+    assert out["balanceByPurpose"] == {"not set": 600_000, "investment": 2_000_000}
+
+
 def test_tool_errors_go_back_to_the_model(env):
     _seed(env)
     agent = env["agent"]
