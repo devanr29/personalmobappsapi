@@ -159,3 +159,23 @@ def test_quran_intent_resolution_order():
         result = intents.route_intent("quran", {"keyword": "patience"}, "ayat about patience")
         assert get.call_args.args == ("3:200",)
         assert result["kind"] == "quran"
+
+
+def _verse_via_claude(monkeypatch, claude_reply):
+    monkeypatch.setattr(quran.claude_cli, "available", lambda: True)
+    monkeypatch.setattr(quran.claude_cli, "complete", lambda *a, **k: claude_reply)
+    a, b, c, d, e = _patched_sources({})
+    with a, b, c, d, e, patch.object(quran.gemini_client.models, "generate_content",
+                                     return_value=_gemini(_reflection_json())) as gen:
+        return quran.get_verse("2:255"), gen.call_count
+
+
+def test_claude_writes_the_reflection(monkeypatch):
+    reply = "```json\n" + json.dumps({"context": "Claude", "passageNote": None, "reflection": ["R"]}) + "\n```"
+    verse, gemini_calls = _verse_via_claude(monkeypatch, reply)
+    assert verse["context"] == "Claude" and gemini_calls == 0
+
+
+def test_unusable_claude_reflection_falls_back_to_gemini(monkeypatch):
+    verse, gemini_calls = _verse_via_claude(monkeypatch, "Sorry, I can't.")
+    assert verse["context"] == "C" and gemini_calls == 1

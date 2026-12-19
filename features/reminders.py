@@ -2,7 +2,7 @@ import datetime
 from config import now_jkt, localize_jkt
 from db import db_conn
 from google_auth import get_google_services
-from ai.groq_client import groq_complete
+from ai.groq_client import claude_first
 from tracer import trace
 
 # ================================================================
@@ -39,7 +39,7 @@ Examples:
 User message: {user_input}"""
 
     try:
-        raw   = groq_complete("", prompt, max_tokens=64, temperature=0.0)
+        raw   = claude_first("", prompt, max_tokens=64, temperature=0.0)
         parts = raw.split("|")
         if len(parts) < 2:
             raise ValueError("No pipe separator in response")

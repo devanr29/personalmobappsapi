@@ -1,4 +1,4 @@
-from ai.groq_client import groq_complete
+from ai.groq_client import claude_first
 from database import save_conv_turn, load_conv_history, clear_conv_history
 from features.memory import memory_context_block
 from tracer import trace
@@ -9,7 +9,7 @@ _RESET_TRIGGERS = {
 }
 @trace
 def ai_chat(user_input: str) -> str:
-    """General chat using Groq Llama 3.1 8B with conversation history + semantic memory."""
+    """General chat using Claude (Groq -> Gemini fallback) with conversation history + semantic memory."""
     if user_input.strip().lower() in _RESET_TRIGGERS:
         clear_conv_history()
         return "🔄 Got it! Fresh start — what's on your mind?"
@@ -27,7 +27,7 @@ def ai_chat(user_input: str) -> str:
     )
 
     try:
-        reply = groq_complete(system_prompt, user_input, max_tokens=1024, temperature=0.7, history=history)
+        reply = claude_first(system_prompt, user_input, max_tokens=1000, temperature=0.7, history=history)
     except Exception as e:
         err = str(e)
         if "503" in err or "UNAVAILABLE" in err:

@@ -1,13 +1,14 @@
 import json, random, re, requests
 from google.genai import types
 
-from config import gemini_client, MODEL_BRAINSTORM, MODEL_FALLBACK, now_jkt
+from ai import claude_cli
+from config import gemini_client, MODEL_BRAINSTORM, MODEL_CLAUDE_TEXT, MODEL_FALLBACK, now_jkt
 from database import state_get, state_set
 from tracer import trace
 
 # Verse text and translation always come from alquran.cloud, never from an
 # LLM. The "story/context" is grounded in Tafsir Ibn Kathir (spa5k/tafsir_api
-# on jsDelivr); Gemini only summarizes that tafsir and writes the reflection.
+# on jsDelivr); the model only summarizes that tafsir and writes the reflection.
 _QURAN_API   = "https://api.alquran.cloud/v1"
 _TAFSIR_API  = "https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir/en-tafisr-ibn-kathir"
 _TOTAL_AYAHS = 6236
@@ -143,10 +144,16 @@ def _reflect(verse: dict, passage: dict, tafsir: str | None, tafsir_ref: str | N
         tafsir_note=note, passage_instruction=passage_instruction,
     )
     config = types.GenerateContentConfig(response_mime_type="application/json", temperature=0.3)
-    for model in (MODEL_BRAINSTORM, MODEL_FALLBACK):
+    models = (MODEL_CLAUDE_TEXT,) if claude_cli.available() else ()
+    for model in (*models, MODEL_BRAINSTORM, MODEL_FALLBACK):
         try:
-            resp = gemini_client.models.generate_content(model=model, contents=prompt, config=config)
-            out = json.loads(resp.text)
+            if model == MODEL_CLAUDE_TEXT:
+                text = claude_cli.complete("Reply with valid JSON only. No markdown, no explanation.",
+                                           prompt, model=model, feature="quran")
+                text = re.sub(r"```json|```", "", text).strip()
+            else:
+                text = gemini_client.models.generate_content(model=model, contents=prompt, config=config).text
+            out = json.loads(text)
             reflection = out.get("reflection") or []
             if isinstance(reflection, str):
                 reflection = [reflection]

@@ -3,7 +3,7 @@ from googleapiclient.errors import HttpError
 from config import now_jkt, localize_jkt
 from db import db_conn
 from google_auth import get_google_services
-from ai.groq_client import groq_complete
+from ai.groq_client import claude_first
 from tracer import trace
 
 # ================================================================
@@ -11,7 +11,7 @@ from tracer import trace
 # ================================================================
 @trace
 def parse_event_with_ai(user_input: str) -> dict | None:
-    """Use Groq to extract event title, start, end, description from natural language."""
+    """Extract event title, start, end, description from natural language."""
     now  = now_jkt()
     year = now.year
     prompt = f"""You are a calendar event parser. Current date and time: {now.strftime("%Y-%m-%d %H:%M")} (timezone: Asia/Jakarta).
@@ -33,7 +33,7 @@ Reply ONLY as valid JSON with no markdown or preamble:
 
 User message: {user_input}"""
     try:
-        raw  = groq_complete(
+        raw  = claude_first(
             system_prompt="You are a calendar event parser. Reply with valid JSON only. No markdown, no explanation.",
             user_prompt=prompt,
             max_tokens=256,
@@ -54,7 +54,7 @@ User message: {user_input}"""
 # ================================================================
 @trace
 def parse_date_from_message(text: str) -> str | None:
-    """Use Groq to extract a YYYY-MM-DD date from a natural language message."""
+    """Extract a YYYY-MM-DD date from a natural language message."""
     now = now_jkt()
     prompt = f"""Today is {now.strftime("%Y-%m-%d")} (Asia/Jakarta).
 Extract the specific date being referred to in the user's message.
@@ -68,7 +68,7 @@ Examples:
 
 User message: {text}"""
     try:
-        result = groq_complete("", prompt, max_tokens=20, temperature=0.0).strip()
+        result = claude_first("", prompt, max_tokens=20, temperature=0.0).strip()
         if result == "NONE" or not result:
             return None
         datetime.datetime.strptime(result, "%Y-%m-%d")

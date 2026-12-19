@@ -19,7 +19,7 @@ import difflib
 import json
 import re
 
-from ai.groq_client import groq_complete
+from ai.groq_client import claude_first
 from features.budget import repo
 from features.budget.ai import agent
 from features.budget.ai import facts as facts_mod
@@ -84,11 +84,12 @@ def plan(question: str) -> dict:
     menu = "\n".join(f"  {name} — {desc}" for name, desc in _QUERIES.items())
     result = {"query": "overview", "category": None, "amount": None}
     try:
-        raw = groq_complete(
+        raw = claude_first(
             system_prompt="You are a query router. Always reply with valid JSON only.",
             user_prompt=_PLAN_PROMPT.format(menu=menu, question=question),
             max_tokens=128,
             temperature=0.0,
+            feature="budget_ask",
         )
         parsed = json.loads(re.sub(r"```json|```", "", raw).strip())
         if parsed.get("query") in _QUERIES:

@@ -116,7 +116,7 @@ def test_summary_falls_back_to_rules_and_is_not_cached(budget_env, monkeypatch):
 def test_qa_category_spend(budget_env, monkeypatch):
     _seed(budget_env)
     model = _Model('{"query": "category_spend", "category": "food", "amount": null}', RuntimeError("down"))
-    monkeypatch.setattr(budget_env["qa"], "groq_complete", model)
+    monkeypatch.setattr(budget_env["qa"], "claude_first", model)
     monkeypatch.setattr(budget_env["llm"], "groq_complete", _Model(RuntimeError("down")))
 
     result = budget_env["qa"].answer("how much did I spend on fod?")
@@ -127,7 +127,7 @@ def test_qa_category_spend(budget_env, monkeypatch):
 
 def test_qa_can_afford_uses_parsed_amount_not_models(budget_env, monkeypatch):
     _seed(budget_env)
-    monkeypatch.setattr(budget_env["qa"], "groq_complete",
+    monkeypatch.setattr(budget_env["qa"], "claude_first",
                         _Model('{"query": "can_afford", "category": null, "amount": 5}'))
     monkeypatch.setattr(budget_env["llm"], "groq_complete", _Model(RuntimeError("down")))
 
@@ -138,7 +138,7 @@ def test_qa_can_afford_uses_parsed_amount_not_models(budget_env, monkeypatch):
 
 def test_qa_bad_plan_json_falls_back_to_overview(budget_env, monkeypatch):
     _seed(budget_env)
-    monkeypatch.setattr(budget_env["qa"], "groq_complete", _Model("not json"))
+    monkeypatch.setattr(budget_env["qa"], "claude_first", _Model("not json"))
     monkeypatch.setattr(budget_env["llm"], "groq_complete", _Model(_echo_first_two_facts))
 
     result = budget_env["qa"].answer("how am I doing?")
@@ -157,7 +157,7 @@ def test_qa_never_writes(budget_env, monkeypatch):
     for query in ("category_spend", "period_compare", "can_afford", "top_categories", "largest_expenses",
                   "daily_allowance", "bill_status", "goal_progress", "overview"):
         plan = json.dumps({"query": query, "category": "Food", "amount": 100_000})
-        monkeypatch.setattr(budget_env["qa"], "groq_complete", _Model(plan))
+        monkeypatch.setattr(budget_env["qa"], "claude_first", _Model(plan))
         result = budget_env["qa"].answer("q")
         assert result["query"]["query"] == query
         assert result["facts"]
@@ -215,7 +215,7 @@ def test_alert_prefs_roundtrip_new_fields(budget_env, client, auth_headers):
 def test_budget_question_intent(budget_env, monkeypatch):
     from intents import route_intent
     _seed(budget_env)
-    monkeypatch.setattr(budget_env["qa"], "groq_complete", _Model('{"query": "bill_status"}'))
+    monkeypatch.setattr(budget_env["qa"], "claude_first", _Model('{"query": "bill_status"}'))
     monkeypatch.setattr(budget_env["llm"], "groq_complete", _Model(RuntimeError("down")))
 
     result = route_intent("budget_question", {}, "any bills left?")

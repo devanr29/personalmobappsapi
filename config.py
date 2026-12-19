@@ -21,12 +21,13 @@ def localize_jkt(dt: datetime.datetime) -> datetime.datetime:
 # ================================================================
 # AI MODEL NAMES
 # ================================================================
-MODEL_EMBED      = "gemini-embedding-2-preview"    # Gemini Embedding 2  — semantic memory
-MODEL_BRAINSTORM = "gemini-3-flash-preview"         # Gemini 3 Flash      — brainstorming
-MODEL_GROQ       = "llama-3.1-8b-instant"           # Groq                — primary (classifier, chat, parsers)
-MODEL_FALLBACK   = "gemini-3.1-flash-lite-preview"  # Gemini Flash Lite   — fallback if Groq errors
-MODEL_BUDGET_AGENT = "gemini-3-flash-preview"       # Gemini 3 Flash      — budget Q&A agent fallback
+MODEL_EMBED      = "gemini-embedding-2"            # Gemini Embedding 2  — semantic memory
+MODEL_BRAINSTORM = "gemini-3.8-flash"               # Gemini 3.8 Flash    — Quran reflection fallback
+MODEL_GROQ       = "qwen/qwen3.8-27b"               # Groq                — fallback when Claude is down (1000 output tokens/min)
+MODEL_FALLBACK   = "gemini-3.1-flash-lite"          # Gemini Flash Lite   — fallback if Groq errors
+MODEL_BUDGET_AGENT = "gemini-3.8-flash"             # Gemini 3.8 Flash    — budget Q&A agent fallback
 # Claude Code CLI (`claude -p`) model aliases — always the latest of each tier.
+MODEL_CLAUDE_TEXT    = "haiku"                      # everything outside budget: chat, parsers, brainstorm, news, Quran
 MODEL_CLAUDE_NARRATE = "haiku"                      # budget insights card, digest, Q&A phrasing
 MODEL_CLAUDE_AGENT   = "sonnet"                     # budget Q&A tool-calling agent
 

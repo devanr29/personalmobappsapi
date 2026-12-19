@@ -1,7 +1,7 @@
 import datetime, requests
 from bs4 import BeautifulSoup
 from config import NEWS_API_KEY, now_jkt
-from ai.groq_client import groq_complete
+from ai.groq_client import claude_first
 from tracer import trace
 
 @trace
@@ -57,7 +57,7 @@ def _fetch_articles(topic: str, limit: int = 5) -> list[dict] | None:
 
 # ================================================================
 # SUMMARIZE ONE ARTICLE — scrapes the full text (falling back to the
-# NewsAPI description) and runs it through Groq. Used both by get_news()
+# NewsAPI description) and summarizes it. Used both by get_news()
 # (topic search, always the top result) and the mobile detail route,
 # which already has title/source/publishedAt/description from a prior
 # get_news_structured() call and only needs the slow part done once,
@@ -104,7 +104,7 @@ Article title: {title}
 Article content: {raw_text}"""
 
     try:
-        summary = groq_complete("", prompt, max_tokens=1024, temperature=0.5)
+        summary = claude_first("", prompt, max_tokens=1000, temperature=0.5, feature="news")
     except Exception as e:
         print(f"[News summary error] {e}")
         summary = raw_text[:500] + "..."

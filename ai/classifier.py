@@ -1,5 +1,5 @@
 import re, json
-from ai.groq_client import groq_complete
+from ai.groq_client import claude_first
 from tracer import trace
 _CLASSIFY_PROMPT = """You are an intent classifier for a WhatsApp personal assistant.
 
@@ -66,9 +66,9 @@ User message: {message}"""
 
 @trace
 def classify_intent(text: str) -> dict:
-    """Use Groq to classify the user's intent. Returns {intent, params}."""
+    """Use Claude (Groq -> Gemini fallback) to classify the user's intent. Returns {intent, params}."""
     try:
-        raw = groq_complete(
+        raw = claude_first(
             system_prompt="You are an intent classifier. Always reply with valid JSON only. No markdown, no explanation.",
             user_prompt=_CLASSIFY_PROMPT.format(message=text),
             max_tokens=256,

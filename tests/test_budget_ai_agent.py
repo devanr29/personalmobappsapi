@@ -243,7 +243,7 @@ def test_ungrounded_reply_gets_one_correction(env, monkeypatch):
 def test_still_ungrounded_falls_back_to_menu(env, monkeypatch):
     _seed(env)
     monkeypatch.setattr(env["agent"], "_generate", _Gemini("Rp 123.456 left.", "Rp 654.321 left."))
-    monkeypatch.setattr(env["qa"], "groq_complete", lambda *a, **k: '{"query": "bill_status"}')
+    monkeypatch.setattr(env["qa"], "claude_first", lambda *a, **k: '{"query": "bill_status"}')
     monkeypatch.setattr(env["llm"], "groq_complete", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("down")))
 
     result = env["qa"].answer("how much is left?")
@@ -254,7 +254,7 @@ def test_still_ungrounded_falls_back_to_menu(env, monkeypatch):
 def test_model_error_falls_back_to_menu(env, monkeypatch):
     _seed(env)
     monkeypatch.setattr(env["agent"], "_generate", _Gemini(RuntimeError("503 UNAVAILABLE")))
-    monkeypatch.setattr(env["qa"], "groq_complete", lambda *a, **k: '{"query": "goal_progress"}')
+    monkeypatch.setattr(env["qa"], "claude_first", lambda *a, **k: '{"query": "goal_progress"}')
     monkeypatch.setattr(env["llm"], "groq_complete", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("down")))
 
     result = env["qa"].answer("goals?")
